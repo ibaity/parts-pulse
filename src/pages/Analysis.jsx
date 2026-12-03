@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import ResultsTable from '@/components/ResultsTable';
 import ManualOrderPanel from '@/components/ManualOrderPanel';
+import OrdersList from '@/components/OrdersList';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fetchAll } from '@/lib/fetchAll';
 import { isSpreadsheet } from '@/lib/fileTypes';
 import { useToast } from '@/components/ui/use-toast';
@@ -15,6 +17,7 @@ import moment from 'moment';
 import { useVendorSelection } from '@/hooks/useVendors';
 import { getSarRate } from '@/lib/partConstants';
 import { catalogCodeKey, splitItemCode } from '@/lib/analysisUtils';
+import { nextOrderNumber, buildOrderItems, orderTotal } from '@/lib/orders';
 
 // The report readers (xlsx, pdf.js) are large: they load only when a new analysis or a re-run needs them,
 // so opening the page to look at the stock status stays fast.
@@ -43,6 +46,8 @@ export default function Analysis() {
   const [fileCurrency, setFileCurrency] = useState('SAR');
   const [sarRate, setSarRate] = useState(1);
   const [manualItems, setManualItems] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [addPartOpen, setAddPartOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('results');
   const { toast } = useToast();
   // Requests started for one vendor must not overwrite the page after switching to another.
@@ -146,6 +151,72 @@ export default function Analysis() {
     }
   };
 
+  // Excluded rows leave the order (and come back with Restore). Saved on the shown analysis only.
+  const handleToggleExcluded = async (ids, excluded) => {
+    const outcomes = await Promise.allSettled(ids.map(id => base44.entities.AnalysisItem.update(id, { excluded })));
+    const done = ids.filter((_, i) => outcomes[i].status === 'fulfilled');
+    setResults(prev => prev.map(r => (done.includes(r.id) ? { ...r, excluded } : r)));
+    if (done.length < ids.length) {
+      toast({ title: 'Error', description: `${ids.length - done.length} of ${ids.length} items could not be updated`, variant: 'destructive' });
+    }
+  };
+
+  const loadOrders = async () => {
+    if (!selectedVendor) return;
+    const vendorId = selectedVendor;
+    try {
+      const data = await fetchAll(base44.entities.PurchaseOrder, { vendor_id: vendorId }, '-order_number');
+      if (vendorRef.current === vendorId) setOrders(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Saves the table rows as a numbered order, then clears the manual items so they do not carry into the next order.
+  const handlePrepareOrder = async (rows) => {
+    const items = buildOrderItems(rows);
+    if (items.length === 0) return;
+    try {
+      // Read the newest number again right before saving, so a second tab cannot reuse it.
+      const latest = await base44.entities.PurchaseOrder.filter({ vendor_id: selectedVendor }, '-order_number', 1);
+      const orderNumber = nextOrderNumber(latest);
+      const order = await base44.entities.PurchaseOrder.create({
+        vendor_id: selectedVendor,
+        order_number: orderNumber,
+        currency: fileCurrency,
+        sar_rate: sarRate,
+        item_count: items.length,
+        total: orderTotal(items),
+        items,
+      });
+      setOrders(prev => [order, ...prev]);
+      const manualIds = rows.filter(r => r.source === 'manual').map(r => r.manual_id);
+      const outcomes = await Promise.allSettled(manualIds.map(id => base44.entities.ManualOrderItem.delete(id)));
+      const cleared = manualIds.filter((_, i) => outcomes[i].status === 'fulfilled');
+      setManualItems(prev => prev.filter(m => !cleared.includes(m.id)));
+      if (cleared.length < manualIds.length) {
+        toast({ title: `Order #${orderNumber} saved`, description: 'Some manual items could not be cleared — delete them by hand so they are not ordered twice.', variant: 'destructive' });
+      } else {
+        toast({ title: `Order #${orderNumber} saved`, description: `${items.length} ${items.length === 1 ? 'item' : 'items'} saved in the Orders tab` });
+      }
+      setActiveTab('orders');
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Error', description: 'Failed to save the order', variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteOrder = async (order) => {
+    try {
+      await base44.entities.PurchaseOrder.delete(order.id);
+      setOrders(prev => prev.filter(o => o.id !== order.id));
+      toast({ title: 'Deleted', description: `Order #${order.order_number} removed` });
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Error', description: 'Failed to delete the order', variant: 'destructive' });
+    }
+  };
+
   const loadManualItems = async () => {
     if (!selectedVendor) return;
     try {
@@ -188,10 +259,12 @@ export default function Analysis() {
     setResults(null);
     setShownRun(null);
     setRuns([]);
+    setOrders([]);
     setActiveTab('results');
     if (selectedVendor) {
       loadRuns();
       loadManualItems();
+      loadOrders();
       // Only the newest master file sets the currency.
       base44.entities.MasterFile.filter({ vendor_id: selectedVendor }, '-created_date', 1)
         .then(files => {
@@ -278,9 +351,13 @@ export default function Analysis() {
               Stock Status
               {results && (
                 <span className="ml-1.5 text-xs text-muted-foreground">
-                  ({results.filter(r => r.status === 'critical' || r.status === 'low').length + manualItems.length})
+                  ({results.filter(r => (r.status === 'critical' || r.status === 'low') && !r.excluded).length + manualItems.length})
                 </span>
               )}
+            </TabsTrigger>
+            <TabsTrigger value="orders">
+              Orders
+              {orders.length > 0 && <span className="ml-1.5 text-xs text-muted-foreground">({orders.length})</span>}
             </TabsTrigger>
             <TabsTrigger value="analysis">New Analysis</TabsTrigger>
           </TabsList>
@@ -292,16 +369,6 @@ export default function Analysis() {
                 onAnalysisComplete={handleAnalysisComplete}
               />
             </Suspense>
-
-            <ManualOrderPanel
-              vendorId={selectedVendor}
-              currency={fileCurrency}
-              sarRate={sarRate}
-              items={manualItems}
-              onAdded={loadManualItems}
-              onDeleted={(id) => setManualItems(prev => prev.filter(i => i.id !== id))}
-              onUpdated={loadManualItems}
-            />
 
           {runs.length > 0 && (
             <div>
@@ -372,6 +439,10 @@ export default function Analysis() {
           )}
           </TabsContent>
 
+          <TabsContent value="orders" className="mt-4">
+            <OrdersList orders={orders} vendorName={selectedVendorObj?.name} onDelete={handleDeleteOrder} />
+          </TabsContent>
+
           <TabsContent value="results" className="mt-4 space-y-4">
             {shownRun && (
               <div className={`flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border ${
@@ -412,6 +483,10 @@ export default function Analysis() {
                 onDeleteManual={handleDeleteManual}
                 onUpdateMinimum={handleUpdateMinimum}
                 onUpdateQuantity={handleUpdateQuantity}
+                onToggleExcluded={handleToggleExcluded}
+                onPrepareOrder={handlePrepareOrder}
+                onAddPart={() => setAddPartOpen(true)}
+                nextOrderNumber={nextOrderNumber(orders)}
               />
             ) : (
               <Card className="p-8 text-center text-muted-foreground">
@@ -422,6 +497,21 @@ export default function Analysis() {
           </TabsContent>
         </Tabs>
       )}
+
+      <Dialog open={addPartOpen} onOpenChange={setAddPartOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Add part to the order</DialogTitle></DialogHeader>
+          <ManualOrderPanel
+            vendorId={selectedVendor}
+            currency={fileCurrency}
+            sarRate={sarRate}
+            items={manualItems}
+            onAdded={loadManualItems}
+            onDeleted={(id) => setManualItems(prev => prev.filter(i => i.id !== id))}
+            onUpdated={loadManualItems}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

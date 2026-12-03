@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import { getCurrencySymbol, formatPrice, round2, showsSar, toSar } from '@/lib/partConstants';
 import { cityOf, locationOf } from '@/lib/nonStock';
 
-export function exportPurchaseExcel(purchaseItems, vendorName, currency, sarRate) {
+export function exportPurchaseExcel(purchaseItems, vendorName, currency, sarRate, orderNumber = null) {
   const symbol = getCurrencySymbol(currency);
   const withSar = showsSar(currency, sarRate);
   const data = purchaseItems.map(r => {
@@ -35,12 +35,12 @@ export function exportPurchaseExcel(purchaseItems, vendorName, currency, sarRate
   }
   ws['!cols'] = [{ wch: 20 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, ...(withSar ? [{ wch: 16 }, { wch: 16 }] : []), { wch: 10 }];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Purchase Recommendations');
+  XLSX.utils.book_append_sheet(wb, ws, orderNumber ? `Order ${orderNumber}` : 'Purchase Recommendations');
   const dateStr = new Date().toISOString().split('T')[0];
-  XLSX.writeFile(wb, `purchase_recommendations_${vendorName || 'vendor'}_${dateStr}.xlsx`);
+  XLSX.writeFile(wb, `${orderNumber ? `order_${orderNumber}` : 'purchase_recommendations'}_${vendorName || 'vendor'}_${dateStr}.xlsx`);
 }
 
-export function exportPurchasePDF(purchaseItems, vendorName, currency, sarRate) {
+export function exportPurchasePDF(purchaseItems, vendorName, currency, sarRate, orderNumber = null) {
   const symbol = getCurrencySymbol(currency);
   const withSar = showsSar(currency, sarRate);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -67,7 +67,7 @@ export function exportPurchasePDF(purchaseItems, vendorName, currency, sarRate) 
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 58, 95);
-  doc.text('Purchase Recommendations', margin, 18);
+  doc.text(orderNumber ? `Purchase Order #${orderNumber}` : 'Purchase Recommendations', margin, 18);
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
@@ -167,7 +167,7 @@ export function exportPurchasePDF(purchaseItems, vendorName, currency, sarRate) 
   }
 
   const dateStr = new Date().toISOString().split('T')[0];
-  doc.save(`purchase_recommendations_${vendorName || 'vendor'}_${dateStr}.pdf`);
+  doc.save(`${orderNumber ? `order_${orderNumber}` : 'purchase_recommendations'}_${vendorName || 'vendor'}_${dateStr}.pdf`);
 }
 export function exportNonStockExcel(items, filterName, vendorName = () => '') {
   const data = items.map(i => {
