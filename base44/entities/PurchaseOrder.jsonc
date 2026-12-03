@@ -1,0 +1,52 @@
+{
+  "name": "PurchaseOrder",
+  "type": "object",
+  "properties": {
+    "vendor_id": {
+      "type": "string",
+      "title": "Vendor",
+      "relation": "Vendor"
+    },
+    "order_number": {
+      "type": "number",
+      "title": "Order Number"
+    },
+    "currency": {
+      "type": "string",
+      "title": "Currency"
+    },
+    "sar_rate": {
+      "type": "number",
+      "title": "SAR Rate",
+      "default": 1
+    },
+    "item_count": {
+      "type": "number",
+      "title": "Item Count",
+      "default": 0
+    },
+    "total": {
+      "type": "number",
+      "title": "Total",
+      "default": 0
+    },
+    "items": {
+      "type": "array",
+      "title": "Items",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item_code": { "type": "string" },
+          "description": { "type": "string" },
+          "quantity": { "type": "number" },
+          "unit_price": { "type": "number" },
+          "source": { "type": "string" }
+        }
+      }
+    }
+  },
+  "required": [
+    "vendor_id",
+    "order_number"
+  ]
+}

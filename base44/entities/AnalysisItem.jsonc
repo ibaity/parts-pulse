@@ -61,6 +61,11 @@
       ],
       "default": "none"
     },
+    "excluded": {
+      "type": "boolean",
+      "title": "Excluded from order",
+      "default": false
+    },
     "warehouse_breakdown": {
       "type": "object",
       "title": "Warehouse Breakdown"

@@ -12,7 +12,7 @@ import {
 import {
   Download, PackageX, CheckCircle2, FileSpreadsheet, FileText, ChevronDown, Search, ArrowRight,
   ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, AlertTriangle, EyeOff, Wallet, PenLine,
-  Trash2, Loader2, X, Pencil, Check,
+  Trash2, Loader2, X, Pencil, Check, Undo2, ClipboardCheck, Plus,
 } from 'lucide-react';
 import { getCurrencySymbol, formatPrice, formatSar, showsSar } from '@/lib/partConstants';
 import Money from '@/components/Money';
@@ -24,6 +24,7 @@ const FILTERS = [
   { key: 'low', label: 'Low' },
   { key: 'missing', label: 'Not in report' },
   { key: 'manual', label: 'Added manually' },
+  { key: 'excluded', label: 'Excluded' },
 ];
 
 const STATUS_ORDER = { critical: 0, low: 1, manual: 2 };
@@ -330,11 +331,13 @@ function WarehouseBreakdown({ r }) {
   );
 }
 
-export default function ResultsTable({ results, vendorId, vendorName, currency, sarRate, manualItems = [], onDeleteManual, onUpdateMinimum, onUpdateQuantity }) {
+export default function ResultsTable({ results, vendorId, vendorName, currency, sarRate, manualItems = [], nextOrderNumber = 1, onDeleteManual, onUpdateMinimum, onUpdateQuantity, onToggleExcluded, onPrepareOrder, onAddPart }) {
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState(() => new Set()); // manual item ids
   const [confirmIds, setConfirmIds] = useState(null); // manual item ids waiting for confirmation
   const [deleting, setDeleting] = useState(false);
+  const [confirmPrepare, setConfirmPrepare] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({ key: 'status', dir: 'asc' });
   const [expanded, setExpanded] = useState(null);
@@ -344,12 +347,15 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
 
   // Analysis rows and manual rows in one list. A manual row takes its stock, minimum and warehouses
   // from the analysis row of the same part, so its current stock is visible too.
-  const { purchaseItems, manualRows, allPurchaseItems } = useMemo(() => {
+  const { purchaseItems, manualRows, allPurchaseItems, excludedRows } = useMemo(() => {
     const byPart = indexByPart(results);
     const manualKeys = new Set(manualItems.map(m => catalogCodeKey(m.item_code)).filter(Boolean));
-    const analysisRows = results
+    const allAnalysisRows = results
       .filter(r => r.status === 'critical' || r.status === 'low')
       .map(r => ({ ...r, source: 'analysis', duplicate: manualKeys.has(catalogCodeKey(r.item_code)) }));
+    // Excluded rows stay out of the order, its totals and its exports until they are restored.
+    const analysisRows = allAnalysisRows.filter(r => !r.excluded);
+    const excluded = allAnalysisRows.filter(r => r.excluded);
     const analysisKeys = new Set(analysisRows.map(r => catalogCodeKey(r.item_code)));
     const manual = manualItems.map(m => {
       const key = catalogCodeKey(m.item_code);
@@ -375,7 +381,7 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
         duplicate: analysisKeys.has(key),
       };
     });
-    return { purchaseItems: analysisRows, manualRows: manual, allPurchaseItems: [...analysisRows, ...manual] };
+    return { purchaseItems: analysisRows, manualRows: manual, allPurchaseItems: [...analysisRows, ...manual], excludedRows: excluded };
   }, [results, manualItems]);
 
   const counts = {
@@ -384,12 +390,18 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
     low: purchaseItems.filter(r => r.status === 'low').length,
     missing: purchaseItems.filter(isMissingFromReport).length,
     manual: manualRows.length,
+    excluded: excludedRows.length,
   };
   const duplicateCount = manualRows.filter(r => r.duplicate).length;
-  const enoughIds = manualRows.filter(stockIsEnough).map(r => r.manual_id);
-  // Ids of deleted items drop out of the selection on their own.
-  const selectedIds = manualRows.filter(r => selected.has(r.manual_id)).map(r => r.manual_id);
+  const enoughIds = manualRows.filter(stockIsEnough).map(r => r.id);
   const canDelete = !!onDeleteManual;
+  const canExclude = !!onToggleExcluded;
+  const canSelect = canDelete || canExclude;
+  // Ids of rows that left the table drop out of the selection on their own.
+  const selectedRows = [...allPurchaseItems, ...excludedRows].filter(r => selected.has(r.id));
+  const selectedManualIds = canDelete ? selectedRows.filter(r => r.source === 'manual').map(r => r.manual_id) : [];
+  const selectedExcludeIds = canExclude ? selectedRows.filter(r => r.source === 'analysis' && !r.excluded).map(r => r.id) : [];
+  const selectedRestoreIds = canExclude ? selectedRows.filter(r => r.source === 'analysis' && r.excluded).map(r => r.id) : [];
   const saveQuantity = (r) => (onUpdateQuantity && (r.source === 'manual' || r.id) ? (v) => onUpdateQuantity(r, v) : null);
   // The analysis row whose minimum a table row edits (a manual row edits the analysis row of its part).
   const minimumTarget = (r) => {
@@ -408,7 +420,7 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
     setDeleting(true);
     try {
       await onDeleteManual(confirmIds);
-      setSelected(prev => new Set([...prev].filter(id => !confirmIds.includes(id))));
+      setSelected(prev => new Set([...prev].filter(id => !confirmIds.some(m => id === `manual-${m}`))));
     } finally {
       setDeleting(false);
       setConfirmIds(null);
@@ -416,11 +428,28 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
   };
   const confirmRows = manualRows.filter(r => confirmIds?.includes(r.manual_id));
 
+  const toggleExcluded = async (ids, excluded) => {
+    await onToggleExcluded(ids, excluded);
+    setSelected(prev => new Set([...prev].filter(id => !ids.includes(id))));
+  };
+
+  const confirmPrepareOrder = async () => {
+    setPreparing(true);
+    try {
+      await onPrepareOrder(allPurchaseItems);
+    } finally {
+      setPreparing(false);
+      setConfirmPrepare(false);
+    }
+  };
+  const orderableCount = allPurchaseItems.filter(r => (Number(r.recommended_quantity) || 0) > 0).length;
+
   const grandTotal = allPurchaseItems.reduce((sum, r) => sum + lineTotal(r), 0);
 
   const visibleItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const rows = allPurchaseItems.filter(r => {
+    const base = filter === 'excluded' ? excludedRows : allPurchaseItems;
+    const rows = base.filter(r => {
       if (filter === 'missing' && (r.source !== 'analysis' || !isMissingFromReport(r))) return false;
       if (filter === 'manual' && r.source !== 'manual') return false;
       if ((filter === 'critical' || filter === 'low') && r.status !== filter) return false;
@@ -435,7 +464,7 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
       if (va > vb) return dir;
       return (Number(b.recommended_quantity) || 0) - (Number(a.recommended_quantity) || 0);
     });
-  }, [allPurchaseItems, filter, query, sort]);
+  }, [allPurchaseItems, excludedRows, filter, query, sort]);
 
   const toggleSort = (key) => {
     setSort(prev => prev.key === key
@@ -458,7 +487,7 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
   const withSar = showsSar(currency, sarRate);
   const totalText = `${symbol} ${formatPrice(grandTotal)}`;
 
-  if (allPurchaseItems.length === 0 && unknownItems.length === 0) {
+  if (allPurchaseItems.length === 0 && excludedRows.length === 0 && unknownItems.length === 0) {
     return (
       <Card className="p-12 text-center shadow-sm">
         <CheckCircle2 className="w-10 h-10 text-success mx-auto mb-3" />
@@ -489,7 +518,7 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
         />
       </div>
 
-      {allPurchaseItems.length > 0 && (
+      {(allPurchaseItems.length > 0 || excludedRows.length > 0) && (
         <Card className="shadow-sm">
           {/* Toolbar stays visible while the page scrolls (desktop). */}
           <div className="p-3 sm:p-4 border-b flex flex-col lg:flex-row lg:items-center gap-3 bg-card rounded-t-xl lg:sticky lg:top-0 lg:z-20 lg:h-[64px]">
@@ -511,6 +540,11 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
                 <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code or description" className="h-9 pl-8 text-sm" />
               </div>
+              {onAddPart && (
+                <Button size="sm" variant="outline" className="h-9" onClick={onAddPart}>
+                  <Plus className="w-4 h-4 sm:mr-1.5" /><span className="hidden sm:inline">Add part</span>
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" className="h-9">
@@ -527,25 +561,42 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {onPrepareOrder && (
+                <Button size="sm" className="h-9" disabled={orderableCount === 0} onClick={() => setConfirmPrepare(true)}>
+                  <ClipboardCheck className="w-4 h-4 sm:mr-1.5" /><span className="hidden sm:inline">Prepare order</span>
+                </Button>
+              )}
             </div>
           </div>
 
-          {canDelete && counts.manual > 0 && (selectedIds.length > 0 || filter === 'manual') && (
+          {canSelect && (selectedRows.length > 0 || filter === 'manual') && (
             <div className="px-3 sm:px-4 py-2 border-b bg-primary/5 flex flex-wrap items-center gap-2 text-xs">
-              {selectedIds.length > 0 ? (
+              {selectedRows.length > 0 ? (
                 <>
-                  <span className="font-medium">{selectedIds.length} manual {selectedIds.length === 1 ? 'item' : 'items'} selected</span>
-                  <Button size="sm" variant="destructive" className="h-7" onClick={() => setConfirmIds(selectedIds)}>
-                    <Trash2 className="w-3.5 h-3.5 mr-1" />Delete
-                  </Button>
+                  <span className="font-medium">{selectedRows.length} {selectedRows.length === 1 ? 'item' : 'items'} selected</span>
+                  {selectedExcludeIds.length > 0 && (
+                    <Button size="sm" variant="outline" className="h-7" onClick={() => toggleExcluded(selectedExcludeIds, true)}>
+                      <EyeOff className="w-3.5 h-3.5 mr-1" />Exclude from order ({selectedExcludeIds.length})
+                    </Button>
+                  )}
+                  {selectedRestoreIds.length > 0 && (
+                    <Button size="sm" variant="outline" className="h-7" onClick={() => toggleExcluded(selectedRestoreIds, false)}>
+                      <Undo2 className="w-3.5 h-3.5 mr-1" />Restore ({selectedRestoreIds.length})
+                    </Button>
+                  )}
+                  {selectedManualIds.length > 0 && (
+                    <Button size="sm" variant="destructive" className="h-7" onClick={() => setConfirmIds(selectedManualIds)}>
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />Delete manual ({selectedManualIds.length})
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" className="h-7" onClick={() => setSelected(new Set())}>
                     <X className="w-3.5 h-3.5 mr-1" />Clear
                   </Button>
                 </>
               ) : (
-                <span className="text-muted-foreground">Tick the manual items you no longer need, then delete them.</span>
+                <span className="text-muted-foreground">Tick the items you no longer need, then exclude or delete them.</span>
               )}
-              {enoughIds.length > 0 && (
+              {filter === 'manual' && enoughIds.length > 0 && (
                 <Button size="sm" variant="outline" className="h-7 sm:ml-auto" onClick={() => setSelected(new Set(enoughIds))}>
                   Select items with enough stock ({enoughIds.length})
                 </Button>
@@ -565,9 +616,9 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
               return (
                 <div key={key} className={`p-4 border-l-[3px] ${ROW_BORDER[r.status] || 'border-l-warning'}`}>
                   <div className="flex items-start gap-3">
-                  {canDelete && r.source === 'manual' && (
+                  {canSelect && (
                     <span className="pt-0.5">
-                      <Checkbox checked={selected.has(r.manual_id)} onCheckedChange={() => toggleSelected(r.manual_id)} aria-label={`Select ${r.item_code}`} />
+                      <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleSelected(r.id)} aria-label={`Select ${r.item_code}`} />
                     </span>
                   )}
                   <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded(isOpen ? null : key)}>
@@ -615,6 +666,11 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
                           <Trash2 className="w-3.5 h-3.5 mr-1.5" />Delete manual item
                         </Button>
                       )}
+                      {canExclude && r.source === 'analysis' && (
+                        <Button size="sm" variant="outline" className="h-8" onClick={() => toggleExcluded([r.id], !r.excluded)}>
+                          {r.excluded ? <><Undo2 className="w-3.5 h-3.5 mr-1.5" />Restore to order</> : <><EyeOff className="w-3.5 h-3.5 mr-1.5" />Exclude from order</>}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -659,9 +715,9 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
                         } ${isOpen ? 'bg-accent/5' : i % 2 ? 'bg-muted/25 hover:bg-muted/50' : 'hover:bg-muted/50'}`}
                       >
                         <td className="pl-4 py-3.5 text-xs text-muted-foreground tabular-nums">
-                          {canDelete && r.source === 'manual' ? (
+                          {canSelect ? (
                             <span onClick={(e) => e.stopPropagation()} className="inline-flex">
-                              <Checkbox checked={selected.has(r.manual_id)} onCheckedChange={() => toggleSelected(r.manual_id)} aria-label={`Select ${r.item_code}`} />
+                              <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleSelected(r.id)} aria-label={`Select ${r.item_code}`} />
                             </span>
                           ) : i + 1}
                         </td>
@@ -692,6 +748,16 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
                                 aria-label={`Delete ${r.item_code}`}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {canExclude && r.source === 'analysis' && (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); toggleExcluded([r.id], !r.excluded); }}
+                                className="p-1 rounded hover:bg-muted hover:text-foreground"
+                                title={r.excluded ? 'Restore to the order' : 'Exclude from the order'}
+                                aria-label={`${r.excluded ? 'Restore' : 'Exclude'} ${r.item_code}`}
+                              >
+                                {r.excluded ? <Undo2 className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                               </button>
                             )}
                             <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -729,6 +795,25 @@ export default function ResultsTable({ results, vendorId, vendorName, currency, 
           </div>
         </Card>
       )}
+
+      <AlertDialog open={confirmPrepare} onOpenChange={(open) => { if (!open && !preparing) setConfirmPrepare(false); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Prepare order #{nextOrderNumber}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {orderableCount} {orderableCount === 1 ? 'item' : 'items'} · {totalText} are saved as order #{nextOrderNumber} and can no longer be edited.
+              {manualRows.length > 0 && ' The manual items are cleared from the list so they do not carry into the next order.'}
+              {excludedRows.length > 0 && ` ${excludedRows.length} excluded ${excludedRows.length === 1 ? 'item is' : 'items are'} not included.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={preparing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={preparing} onClick={(e) => { e.preventDefault(); confirmPrepareOrder(); }}>
+              {preparing ? 'Saving...' : 'Save order'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!confirmIds} onOpenChange={(open) => { if (!open && !deleting) setConfirmIds(null); }}>
         <AlertDialogContent>
