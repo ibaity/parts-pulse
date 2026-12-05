@@ -4,9 +4,9 @@ import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import StatCard from '@/components/StatCard';
+import DashboardSummary from '@/components/DashboardSummary';
 import { useVendors } from '@/hooks/useVendors';
-import { Package, ShoppingCart, AlertTriangle, HelpCircle, Building2, FlaskConical, ChevronRight, FileText } from 'lucide-react';
+import { Building2, FlaskConical, ChevronRight, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import moment from 'moment';
 
@@ -77,7 +77,6 @@ export default function Dashboard() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Current stock status from the latest analysis of each vendor
-            {latest && <> · last analysis {moment(latest.created_date).fromNow()}</>}
           </p>
         </div>
         <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground shadow-sm self-start sm:self-auto">
@@ -85,12 +84,10 @@ export default function Dashboard() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Items" value={stats.total_items} icon={Package} tone="primary" subtitle="Across all vendors" />
-        <StatCard title="Items to Purchase" value={stats.items_to_purchase} icon={ShoppingCart} tone="warning" subtitle="Below minimum stock" />
-        <StatCard title="Critical Items" value={stats.critical_items} icon={AlertTriangle} tone="critical" subtitle="Zero stock" />
-        <StatCard title="Unknown Items" value={stats.unknown_items} icon={HelpCircle} tone="info" subtitle="Not in master file" />
-      </div>
+      <DashboardSummary
+        stats={stats}
+        lastAnalysisLabel={latest ? moment(latest.created_date).fromNow() : null}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 shadow-sm overflow-hidden">
