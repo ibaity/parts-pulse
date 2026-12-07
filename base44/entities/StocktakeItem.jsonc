@@ -10,61 +10,117 @@
       "type": "string",
       "title": "Warehouse"
     },
+    "item_code": {
+      "type": "string",
+      "title": "Item Code"
+    },
     "barcode": {
       "type": "string",
       "title": "Barcode"
     },
-    "scan_count": {
-      "type": "number",
-      "title": "Scan Count",
-      "default": 1
-    },
-    "status": {
+    "description": {
       "type": "string",
-      "title": "Status",
+      "title": "Description"
+    },
+    "quantity": {
+      "type": "number",
+      "title": "Counted Quantity",
+      "default": 0
+    },
+    "previous_quantity": {
+      "type": "number",
+      "title": "Previous Count",
+      "default": 0
+    },
+    "entry_method": {
+      "type": "string",
+      "title": "Entry Method",
       "enum": [
-        "pending",
-        "resolved"
+        "scan",
+        "manual"
       ],
       "enumColors": [
-        "yellow",
-        "green"
+        "blue",
+        "gray"
       ],
-      "default": "pending"
+      "default": "scan"
     },
-    "resolved_item_code": {
+    "match_source": {
       "type": "string",
-      "title": "Linked Item Code"
-    },
-    "notes": {
-      "type": "string",
-      "title": "Notes"
+      "title": "Matched By",
+      "enum": [
+        "barcode",
+        "code",
+        "manual"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "gray"
+      ],
+      "default": "barcode"
     }
   },
   "required": [
     "session_id",
-    "barcode"
+    "item_code"
   ],
   "rls": {
     "read": {
-      "user_condition": {
-        "role": "user"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "create": {
-      "user_condition": {
-        "role": "user"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "update": {
-      "user_condition": {
-        "role": "user"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "delete": {
-      "user_condition": {
-        "role": "user"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     }
   }
 }
