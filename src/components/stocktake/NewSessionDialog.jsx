@@ -3,8 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Warehouse as WarehouseIcon, Check, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
+import WarehousePicker from '@/components/stocktake/WarehousePicker';
 
 const today = () => new Date().toISOString().split('T')[0];
 
@@ -37,31 +37,7 @@ export default function NewStocktakeDialog({ open, onOpenChange, warehouses, onC
                 لا توجد مستودعات. أضف مستودعاً من صفحة المستودعات أولاً.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto">
-                {warehouses.map((wh) => {
-                  const active = wh.id === warehouseId;
-                  return (
-                    <button
-                      key={wh.id}
-                      type="button"
-                      onClick={() => setWarehouseId(wh.id)}
-                      className={cn(
-                        'flex items-center gap-2 rounded-xl border p-3 text-right transition-colors',
-                        active ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
-                      )}
-                    >
-                      <span className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
-                        <WarehouseIcon className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium truncate">{wh.name}</span>
-                        <span className="block text-[11px] text-muted-foreground">{wh.code || 'بدون رمز'}</span>
-                      </span>
-                      {active && <Check className="w-4 h-4 text-primary shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+              <WarehousePicker warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} />
             )}
           </div>
 
