@@ -1,0 +1,86 @@
+{
+  "name": "StocktakeSession",
+  "type": "object",
+  "properties": {
+    "warehouse_id": {
+      "type": "string",
+      "title": "Warehouse"
+    },
+    "warehouse_name": {
+      "type": "string",
+      "title": "Warehouse Name"
+    },
+    "session_date": {
+      "type": "string",
+      "title": "Session Date",
+      "format": "date"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "draft"
+    },
+    "total_items": {
+      "type": "number",
+      "title": "Total Items",
+      "default": 0
+    },
+    "total_quantity": {
+      "type": "number",
+      "title": "Total Quantity",
+      "default": 0
+    },
+    "variance_count": {
+      "type": "number",
+      "title": "Variance Count",
+      "default": 0
+    },
+    "unknown_count": {
+      "type": "number",
+      "title": "Barcodes To Review",
+      "default": 0
+    },
+    "approved_at": {
+      "type": "string",
+      "title": "Approved At"
+    }
+  },
+  "required": [
+    "warehouse_id",
+    "session_date"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "user"
+      }
+    }
+  }
+}

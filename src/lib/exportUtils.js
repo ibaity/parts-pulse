@@ -191,3 +191,34 @@ export function exportNonStockExcel(items, filterName, vendorName = () => '') {
   const dateStr = new Date().toISOString().split('T')[0];
   XLSX.writeFile(wb, `non_stock_${filterName || 'All'}_${dateStr}.xlsx`);
 }
+
+export function exportStocktakeExcel(session, items, unknowns = []) {
+  const rows = items.map((item) => {
+    const quantity = Number(item.quantity) || 0;
+    const previous = Number(item.previous_quantity) || 0;
+    return {
+      'Item Code': item.item_code,
+      'Description': item.description || '',
+      'Barcode': item.barcode || '',
+      'Previous Count': previous,
+      'Counted': quantity,
+      'Difference': quantity - previous,
+      'Entry': item.entry_method === 'manual' ? 'Manual' : 'Scan',
+    };
+  });
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{ wch: 20 }, { wch: 40 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 12 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Stocktake');
+
+  if (unknowns.length) {
+    const review = unknowns.map((item) => ({
+      'Barcode': item.barcode,
+      'Scans': Number(item.scan_count) || 1,
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(review), 'To Review');
+  }
+
+  const warehouse = (session.warehouse_name || 'warehouse').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+  XLSX.writeFile(wb, `stocktake_${warehouse}_${session.session_date || ''}.xlsx`);
+}

@@ -7,6 +7,10 @@
       "title": "Vendor",
       "relation": "Vendor"
     },
+    "warehouse_id": {
+      "type": "string",
+      "title": "Warehouse"
+    },
     "snapshot_date": {
       "type": "string",
       "title": "Snapshot Date",
@@ -27,7 +31,6 @@
     }
   },
   "required": [
-    "vendor_id",
     "snapshot_date"
   ]
 }

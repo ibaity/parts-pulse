@@ -1,0 +1,70 @@
+{
+  "name": "UnknownBarcode",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "title": "Stocktake Session"
+    },
+    "warehouse_id": {
+      "type": "string",
+      "title": "Warehouse"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "Barcode"
+    },
+    "scan_count": {
+      "type": "number",
+      "title": "Scan Count",
+      "default": 1
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "pending",
+        "resolved"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "pending"
+    },
+    "resolved_item_code": {
+      "type": "string",
+      "title": "Linked Item Code"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Notes"
+    }
+  },
+  "required": [
+    "session_id",
+    "barcode"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "user"
+      }
+    }
+  }
+}
