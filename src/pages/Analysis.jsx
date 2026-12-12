@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import ResultsTable from '@/components/ResultsTable';
+import OrderSheet from '@/components/order/OrderSheet';
 import ManualOrderPanel from '@/components/ManualOrderPanel';
 import { fetchAll } from '@/lib/fetchAll';
 import { isSpreadsheet } from '@/lib/fileTypes';
@@ -16,6 +16,7 @@ import { useVendorSelection } from '@/hooks/useVendors';
 import { getSarRate } from '@/lib/partConstants';
 import { catalogCodeKey, splitItemCode } from '@/lib/analysisUtils';
 import { isShort, suggestedQuantity } from '@/lib/orderQuantity';
+import { planAdds } from '@/lib/manualOrder';
 
 // The report readers (xlsx, pdf.js) are large: they load only when a new analysis or a re-run needs them,
 // so opening the page to look at the stock status stays fast.
@@ -47,6 +48,7 @@ export default function Analysis() {
   const [sarRate, setSarRate] = useState(1);
   const [manualItems, setManualItems] = useState([]);
   const [activeTab, setActiveTab] = useState('results');
+  const [masterItems, setMasterItems] = useState([]);
   const { toast } = useToast();
   // Requests started for one vendor must not overwrite the page after switching to another.
   const vendorRef = useRef(selectedVendor);
@@ -150,6 +152,50 @@ export default function Analysis() {
     }
   };
 
+  // Adds parts from the add bar or a pasted list: a part already added gets the extra quantity.
+  const handleAddParts = async (entries) => {
+    const vendorId = selectedVendor;
+    try {
+      const items = masterItems.length ? masterItems : await loadMasterItems();
+      const plan = planAdds(entries, items, manualItems, vendorId);
+      await Promise.all([
+        ...plan.creates.map(c => base44.entities.ManualOrderItem.create(c)),
+        ...plan.updates.map(u => base44.entities.ManualOrderItem.update(u.id, { quantity: u.quantity })),
+      ]);
+      await loadManualItems();
+      const count = plan.creates.length + plan.updates.length;
+      toast({
+        title: count === 1 ? 'Part added' : `${count} parts added`,
+        description: plan.notFound.length
+          ? `${plan.notFound.length} not in the master list: ${plan.notFound.join(', ')}`
+          : plan.updates.length ? 'Parts already on the order got the extra quantity.' : undefined,
+      });
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Error', description: 'The parts could not be added. Try again.', variant: 'destructive' });
+      return false;
+    }
+  };
+
+  // Order quantity from the sheet: a row that also holds parts you added keeps that part and saves the rest.
+  const handleSheetQuantity = (row, quantity) => (row.source === 'manual'
+    ? handleUpdateQuantity({ source: 'manual', manual_id: row.manual_id }, Math.max(quantity, 1))
+    : handleUpdateQuantity({ source: 'analysis', id: row.id }, Math.max(quantity - row.added_quantity, 0)));
+
+  // Leaves a part out of this order (or puts it back); remembered for this report only.
+  const handleToggleExcluded = async (row) => {
+    const excluded = !row.excluded;
+    setResults(prev => prev.map(r => (r.id === row.id ? { ...r, excluded } : r)));
+    try {
+      await base44.entities.AnalysisItem.update(row.id, { excluded });
+    } catch (err) {
+      console.error(err);
+      setResults(prev => prev.map(r => (r.id === row.id ? { ...r, excluded: !excluded } : r)));
+      toast({ title: 'Error', description: 'Could not change this part. Try again.', variant: 'destructive' });
+    }
+  };
+
   const loadManualItems = async () => {
     if (!selectedVendor) return;
     try {
@@ -196,6 +242,9 @@ export default function Analysis() {
     if (selectedVendor) {
       loadRuns();
       loadManualItems();
+      setMasterItems([]);
+      const vendorId = selectedVendor;
+      loadMasterItems().then(items => { if (vendorRef.current === vendorId) setMasterItems(items); }).catch(() => {});
       // Only the newest master file sets the currency.
       base44.entities.MasterFile.filter({ vendor_id: selectedVendor }, '-created_date', 1)
         .then(files => {
@@ -376,52 +425,31 @@ export default function Analysis() {
           )}
           </TabsContent>
 
-          <TabsContent value="results" className="mt-4 space-y-4">
-            {shownRun && (
-              <div className={`flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-lg border ${
-                shownRun.id === runs.find(r => r.status === 'completed')?.id ? 'bg-accent/5 border-accent/30' : 'bg-warning/5 border-warning/30'
-              }`}>
-                <div className="flex items-center gap-2 min-w-0 text-sm">
-                  {isSpreadsheet(shownRun.pdf_file_name)
-                    ? <FileSpreadsheet className="w-4 h-4 text-success shrink-0" />
-                    : <FileText className="w-4 h-4 text-critical shrink-0" />}
-                  <span className="font-medium truncate">{shownRun.pdf_file_name}</span>
-                  <span className="text-muted-foreground whitespace-nowrap">· {moment(shownRun.created_date).fromNow()}</span>
-                  {shownRun.id === runs.find(r => r.status === 'completed')?.id ? (
-                    <span className="px-2 py-0.5 rounded-full bg-accent/10 text-accent text-[11px] font-medium">Latest</span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[11px] font-medium">Older run</span>
-                  )}
-                </div>
-                <div className="flex gap-2 sm:ml-auto">
-                  {shownRun.id !== runs.find(r => r.status === 'completed')?.id && (
-                    <Button size="sm" variant="outline" onClick={loadRuns}>Back to latest</Button>
-                  )}
-                  <Button size="sm" variant="outline" onClick={() => setActiveTab('analysis')}>
-                    <RefreshCw className="w-4 h-4 mr-1.5" />Update with new report
-                  </Button>
-                </div>
-              </div>
-            )}
+          <TabsContent value="results" className="mt-4">
             {loadingLatest && !results ? (
               <Card className="p-10 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-accent" /></Card>
-            ) : results ? (
-              <ResultsTable
+            ) : (
+              <OrderSheet
                 results={results}
+                manualItems={manualItems}
+                masterItems={masterItems}
                 vendorId={selectedVendor}
                 vendorName={selectedVendorObj?.name}
+                report={shownRun ? {
+                  date: shownRun.report_date || shownRun.created_date,
+                  isLatest: shownRun.id === runs.find(r => r.status === 'completed')?.id,
+                  onBackToLatest: loadRuns,
+                } : null}
                 currency={fileCurrency}
                 sarRate={sarRate}
-                manualItems={manualItems}
-                onDeleteManual={handleDeleteManual}
+                coverMonths={Number(selectedVendorObj?.order_cover_months) || 12}
+                onAddParts={handleAddParts}
+                onUpdateQuantity={handleSheetQuantity}
                 onUpdateMinimum={handleUpdateMinimum}
-                onUpdateQuantity={handleUpdateQuantity}
+                onToggleExcluded={handleToggleExcluded}
+                onRemoveManual={handleDeleteManual}
+                onUploadReport={() => setActiveTab('analysis')}
               />
-            ) : (
-              <Card className="p-8 text-center text-muted-foreground">
-                <p className="text-sm">No analysis yet for this vendor.</p>
-                <Button size="sm" className="mt-3" onClick={() => setActiveTab('analysis')}>Run the first analysis</Button>
-              </Card>
             )}
           </TabsContent>
         </Tabs>
