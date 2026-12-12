@@ -58,3 +58,26 @@ in the same place. No tracking after the order is sent (explicit non-goal).
 
 ## Left to the builder
 Exact layout of the bar/dialog, toast wording, splitting helpers into `src/lib`.
+
+## Stock Status layout (approved: mockup "A + C combined")
+The Stock Status tab becomes an order sheet. Mockup screenshots were reviewed with the user.
+
+- **Header**: "Order for <vendor>", report date, link to upload a newer report. The four summary tiles,
+  the five filter pills and the footer stats line are removed.
+- **Add bar** directly under the header: code + qty + Add, and "Paste a list" (design items 3–4).
+- **Search** box (code or name).
+- **Three groups** instead of filters/badges/coloured row borders:
+  1. Out of stock (red dot) — includes "Not in the report — counted as zero" as a small note on the row.
+  2. At or below minimum (amber dot).
+  3. Added by you (green dot) with "Clear added parts" — manual parts that are not already short.
+  A manual part whose part key is already short merges into that row: "+N added by you", its quantity added to the row's order.
+- **Row columns** (desktop): include tick · part (code, description below) · Stock / min (`3 / 5`, red when 0) ·
+  Monthly use · Order (the one emphasised field, editable) · Line total. Unit price, warehouse breakdown, the editable
+  minimum and the quantity formula show when the row is opened. Manual rows have a remove (✕) instead of the tick.
+- **Include tick**: unticking leaves a part out of this order (row dimmed, total "—"). Left-out parts are remembered
+  for the shown analysis run only (stored on the AnalysisItem, e.g. `excluded: true`) and reset with a new report.
+- **"This order" panel** on the right (sticky): included parts with quantities grouped "From the report" / "Added by you",
+  "Left out: …", part count, total, Export Excel / PDF. Export contains included parts only, in the sheet's order.
+- **Mobile**: rows show code/description + "Stock x / y · n/mo" on the left, quantity and line total on the right;
+  the order panel becomes a sticky bottom bar (part count, total, Export) instead of repeating the list.
+- App identity (green palette, Inter, English UI) is kept.
