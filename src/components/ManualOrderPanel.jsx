@@ -8,14 +8,17 @@ import { useToast } from '@/components/ui/use-toast';
 import { Plus, Trash2, ShoppingCart } from 'lucide-react';
 import { getCurrencySymbol, formatPrice } from '@/lib/partConstants';
 import Money from '@/components/Money';
-import { catalogCodeKey, codeIncludes } from '@/lib/analysisUtils';
+import { findMasterItem, planAdds } from '@/lib/manualOrder';
 
-// Exact code first ("D0064730", "IMM0064730" and "0064730" are the same part), then a partial code.
-const findByCode = (masterItems, code) => {
-  const key = catalogCodeKey(code);
-  return masterItems.find(i => catalogCodeKey(i.mediserv_item_code) === key || catalogCodeKey(i.manufacturer_item_code) === key)
-    || masterItems.find(i => codeIncludes(i.mediserv_item_code, code) || codeIncludes(i.manufacturer_item_code, code));
-};
+const findByCode = (masterItems, code) => findMasterItem(masterItems, code, { partial: true });
+
+// Saves a plan from planAdds: new parts are created, parts already on the list get the added quantity.
+export async function savePlan(plan) {
+  await Promise.all([
+    ...plan.creates.map(c => base44.entities.ManualOrderItem.create(c)),
+    ...plan.updates.map(u => base44.entities.ManualOrderItem.update(u.id, { quantity: u.quantity })),
+  ]);
+}
 
 export default function ManualOrderPanel({ vendorId, currency, sarRate, items, onAdded, onDeleted, onUpdated }) {
   const [masterItems, setMasterItems] = useState([]);
@@ -56,18 +59,13 @@ export default function ManualOrderPanel({ vendorId, currency, sarRate, items, o
     }
     setAdding(true);
     try {
-      await base44.entities.ManualOrderItem.create({
-        vendor_id: vendorId,
-        item_code: item.mediserv_item_code || item.manufacturer_item_code || code,
-        description: item.description || '',
-        quantity: Number(quickQty) || 1,
-        unit_price: Number(item.unit_price) || 0,
-      });
+      const plan = planAdds([{ code: item.mediserv_item_code || item.manufacturer_item_code || code, quantity: parseInt(quickQty, 10) > 0 ? parseInt(quickQty, 10) : 1 }], masterItems, items, vendorId);
+      await savePlan(plan);
       onAdded?.();
       setQuickCode('');
       setQuickQty('1');
       setPreview(null);
-      toast({ title: 'Added', description: item.description || 'Item added' });
+      toast({ title: plan.updates.length ? 'Quantity added' : 'Added', description: item.description || 'Item added' });
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to add item', variant: 'destructive' });
     }
@@ -98,10 +96,13 @@ export default function ManualOrderPanel({ vendorId, currency, sarRate, items, o
     setAdding(false);
   };
 
-  const handleUpdateQty = async (id, qty) => {
+  // Saved when the field is left or Enter is pressed, not on every keystroke.
+  const handleUpdateQty = async (item, value) => {
+    const qty = parseInt(value, 10) > 0 ? parseInt(value, 10) : 1;
+    if (qty === Number(item.quantity)) return;
     try {
-      await base44.entities.ManualOrderItem.update(id, { quantity: Number(qty) || 1 });
-      onUpdated?.();
+      await base44.entities.ManualOrderItem.update(item.id, { quantity: qty });
+      onUpdated?.(item.id, qty);
     } catch (err) {
       toast({ title: 'Error', description: 'Failed to update', variant: 'destructive' });
     }
@@ -205,8 +206,11 @@ export default function ManualOrderPanel({ vendorId, currency, sarRate, items, o
                       <input
                         type="number"
                         className="w-16 bg-transparent rounded px-1 py-0.5 text-right text-xs focus:bg-white focus:ring-1 focus:ring-primary outline-none"
-                        value={item.quantity}
-                        onChange={e => handleUpdateQty(item.id, e.target.value)}
+                        key={`${item.id}-${item.quantity}`}
+                        defaultValue={item.quantity}
+                        aria-label={`Quantity for ${item.item_code || item.description}`}
+                        onBlur={e => handleUpdateQty(item, e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                       />
                     </td>
                     <td className="p-2 text-right text-xs"><Money value={item.unit_price} currency={currency} sarRate={sarRate} emptyText={`${symbol} ${formatPrice(0)}`} /></td>

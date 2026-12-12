@@ -1,3 +1,5 @@
+import { isShort, suggestedQuantity } from '@/lib/orderQuantity';
+
 export function normalizeName(name) {
   return (name || '').toString().toLowerCase().trim();
 }
@@ -134,15 +136,16 @@ export function countsTowardStock(warehouse, warehouses) {
   return known ? !!known.enabled : !isEngineerWarehouse(warehouse);
 }
 
-function stockResult(itemCode, masterItem, matchedVia, currentStock, warehouseBreakdown) {
+function stockResult(itemCode, masterItem, matchedVia, currentStock, warehouseBreakdown, monthly = null, coverMonths = 12) {
   const minStock = Number(masterItem.minimum_stock) || 0;
-  const needsPurchase = currentStock < minStock;
+  const needsPurchase = isShort(currentStock, minStock);
   return {
     item_code: itemCode,
     description: masterItem.description || '',
     current_stock: currentStock,
     minimum_stock: minStock,
-    recommended_quantity: needsPurchase ? minStock - currentStock : 0,
+    monthly_consumption: monthly,
+    recommended_quantity: needsPurchase ? suggestedQuantity({ current: currentStock, minimum: minStock, monthly, coverMonths }) : 0,
     unit_price: Number(masterItem.unit_price) || 0,
     status: !needsPurchase ? 'sufficient' : currentStock <= 0 ? 'critical' : 'low',
     matched_via: matchedVia,
@@ -156,7 +159,9 @@ export function isMissingFromReport(result) {
     && (!result.warehouse_breakdown || Object.keys(result.warehouse_breakdown).length === 0);
 }
 
-export function runAnalysis(reportItems, masterItems, enabledWarehouses) {
+// monthlyByKey: average monthly use per part key (see monthlyConsumption); coverMonths: how long an order must last.
+export function runAnalysis(reportItems, masterItems, enabledWarehouses, { monthlyByKey = new Map(), coverMonths = 12 } = {}) {
+  const usage = (code) => monthlyByKey.get(catalogCodeKey(code)) ?? null;
   const itemMap = new Map();
   const warehouseLabels = new Map();
 
@@ -212,7 +217,7 @@ export function runAnalysis(reportItems, masterItems, enabledWarehouses) {
     }
     matchedMasterIds.add(masterItem.id);
     reported.set(key, { index: results.length, masterItem });
-    results.push(stockResult(code, masterItem, matchedVia, currentStock, warehouseBreakdown));
+    results.push(stockResult(code, masterItem, matchedVia, currentStock, warehouseBreakdown, usage(code), coverMonths));
   }
 
   // Master items with a minimum stock that are absent from the report have zero stock.
@@ -225,13 +230,13 @@ export function runAnalysis(reportItems, masterItems, enabledWarehouses) {
     if (twin) {
       const r = results[twin.index];
       if (Number(mi.minimum_stock) > r.minimum_stock) {
-        results[twin.index] = stockResult(r.item_code, { ...twin.masterItem, minimum_stock: mi.minimum_stock }, r.matched_via, r.current_stock, r.warehouse_breakdown);
+        results[twin.index] = stockResult(r.item_code, { ...twin.masterItem, minimum_stock: mi.minimum_stock }, r.matched_via, r.current_stock, r.warehouse_breakdown, r.monthly_consumption, coverMonths);
       }
       continue;
     }
     const code = mi.mediserv_item_code || mi.manufacturer_item_code;
     if (!code) continue;
-    results.push(stockResult(code, mi, mi.mediserv_item_code ? 'mediserv_code' : 'manufacturer_code', 0, {}));
+    results.push(stockResult(code, mi, mi.mediserv_item_code ? 'mediserv_code' : 'manufacturer_code', 0, {}, usage(code), coverMonths));
   }
 
   const summary = {

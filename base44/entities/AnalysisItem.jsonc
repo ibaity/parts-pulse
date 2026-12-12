@@ -35,6 +35,15 @@
       "title": "Recommended Quantity",
       "default": 0
     },
+    "monthly_consumption": {
+      "type": "number",
+      "title": "Monthly Consumption"
+    },
+    "excluded": {
+      "type": "boolean",
+      "title": "Left Out Of Order",
+      "default": false
+    },
     "unit_price": {
       "type": "number",
       "title": "Unit Price",
