@@ -154,7 +154,7 @@ export default function Analysis() {
     if (!selectedVendor) return;
     try {
       const vendorId = selectedVendor;
-      const data = await base44.entities.ManualOrderItem.filter({ vendor_id: vendorId }, '-created_date', 200);
+      const data = await fetchAll(base44.entities.ManualOrderItem, { vendor_id: vendorId }, '-created_date');
       if (vendorRef.current === vendorId) setManualItems(data);
     } catch (err) {
       console.error(err);
@@ -304,7 +304,7 @@ export default function Analysis() {
               items={manualItems}
               onAdded={loadManualItems}
               onDeleted={(id) => setManualItems(prev => prev.filter(i => i.id !== id))}
-              onUpdated={loadManualItems}
+              onUpdated={(id, quantity) => setManualItems(prev => prev.map(m => (m.id === id ? { ...m, quantity } : m)))}
             />
 
           {runs.length > 0 && (
