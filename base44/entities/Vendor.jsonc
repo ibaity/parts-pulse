@@ -18,6 +18,11 @@
       "type": "string",
       "title": "Color",
       "default": "#1E3A5F"
+    },
+    "order_cover_months": {
+      "type": "number",
+      "title": "Order covers (months)",
+      "default": 12
     }
   },
   "required": [

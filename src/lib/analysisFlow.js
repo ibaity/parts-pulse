@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { runAnalysis, normalizeName, isEngineerWarehouse } from '@/lib/analysisUtils';
+import { monthlyConsumption } from '@/lib/orderQuantity';
 import { fetchAll } from '@/lib/fetchAll';
 import { isSpreadsheet, parseSpreadsheetUrl } from '@/lib/reportParser';
 import { parsePdfReport, parseTxtReport } from '@/lib/pdfReport';
@@ -114,8 +115,15 @@ async function analyzeAndSave({ run, vendorId, pdfItems, meta, onStep }) {
   for (const { id, ...changes } of warehouseUpdates) Object.assign(warehouses.find(w => w.id === id), changes);
   const enabledWarehouses = [...warehouses, ...newWarehouses].filter(w => w.enabled);
 
+  onStep?.('Reading consumption history...');
+  const { history, coverMonths } = await loadHistory(vendorId, run);
+
   onStep?.('Running analysis...');
-  const { results, summary } = runAnalysis(pdfItems, masterItems, enabledWarehouses);
+  // First pass gives this report's stock, which closes the last consumption period.
+  const current = runAnalysis(pdfItems, masterItems, enabledWarehouses);
+  const reportTime = meta?.report_date || new Date().toISOString();
+  const monthlyByKey = monthlyConsumption([...history, { run: { created_date: reportTime }, items: current.results }]);
+  const { results, summary } = runAnalysis(pdfItems, masterItems, enabledWarehouses, { monthlyByKey, coverMonths });
 
   onStep?.('Saving results...');
   const itemsToSave = results.map(r => ({
@@ -148,6 +156,39 @@ async function analyzeAndSave({ run, vendorId, pdfItems, meta, onStep }) {
     enabledWarehouseCount: enabledWarehouses.length,
     newEngineerWarehouses: newWarehouses.filter(w => !w.enabled).length,
   };
+}
+
+const HISTORY_DAYS = 365;
+const HISTORY_FIELDS = ['item_code', 'current_stock', 'status', 'warehouse_breakdown', 'unit_price', 'description'];
+
+// Completed runs of the last year, each dated by its report date when known. A report analysed more than once
+// (Re-run) counts once, and the report being analysed now is left out. Missing history never blocks an analysis.
+async function loadHistory(vendorId, currentRun) {
+  try {
+    const [vendor, runs] = await Promise.all([
+      base44.entities.Vendor.get(vendorId).catch(() => null),
+      base44.entities.AnalysisRun.filter({ vendor_id: vendorId, status: 'completed' }, '-created_date', 200),
+    ]);
+    const coverMonths = Number(vendor?.order_cover_months) > 0 ? Number(vendor.order_cover_months) : 12;
+    const since = Date.now() - HISTORY_DAYS * 86400000;
+    const byReport = new Map();
+    for (const r of runs) {
+      if (r.id === currentRun.id) continue;
+      if (currentRun.pdf_file_url && r.pdf_file_url === currentRun.pdf_file_url) continue;
+      const date = r.report_date || r.created_date;
+      if (new Date(date).getTime() < since) continue;
+      const key = r.pdf_file_url || r.id;
+      if (!byReport.has(key)) byReport.set(key, { ...r, created_date: date }); // runs come newest first
+    }
+    const history = await Promise.all([...byReport.values()].map(async r => ({
+      run: r,
+      items: await fetchAll(base44.entities.AnalysisItem, { analysis_run_id: r.id }, '-created_date', HISTORY_FIELDS),
+    })));
+    return { history, coverMonths };
+  } catch (err) {
+    console.warn('Consumption history could not be read; quantities fall back to the minimum', err);
+    return { history: [], coverMonths: 12 };
+  }
 }
 
 // Warehouses seen in the report but not defined yet are registered with their code and name

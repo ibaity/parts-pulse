@@ -13,6 +13,7 @@ export default function VendorDialog({ open, onClose, onSaved, vendor }) {
   const [description, setDescription] = useState('');
   const [manufacturerCode, setManufacturerCode] = useState('');
   const [color, setColor] = useState(COLORS[0]);
+  const [coverMonths, setCoverMonths] = useState('12');
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
@@ -24,6 +25,7 @@ export default function VendorDialog({ open, onClose, onSaved, vendor }) {
       setDescription(vendor?.description || '');
       setManufacturerCode(vendor?.manufacturer_code || '');
       setColor(vendor?.color || COLORS[0]);
+      setCoverMonths(String(vendor?.order_cover_months || 12));
     }
   }, [open, vendor]);
 
@@ -39,6 +41,7 @@ export default function VendorDialog({ open, onClose, onSaved, vendor }) {
         description: description.trim(),
         manufacturer_code: manufacturerCode.trim(),
         color,
+        order_cover_months: Math.min(Math.max(parseInt(coverMonths, 10) || 12, 1), 36),
       };
       let saved;
       if (isEditing) {
@@ -74,6 +77,11 @@ export default function VendorDialog({ open, onClose, onSaved, vendor }) {
           <div className="space-y-2">
             <Label>Description</Label>
             <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Optional description" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="cover-months">Order covers (months)</Label>
+            <Input id="cover-months" type="number" min={1} max={36} value={coverMonths} onChange={e => setCoverMonths(e.target.value)} className="w-28" />
+            <p className="text-xs text-muted-foreground">Suggested quantities cover this many months of use, plus the minimum. Applies from the next analysis.</p>
           </div>
           <div className="space-y-2">
             <Label>Color</Label>

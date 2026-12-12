@@ -15,18 +15,21 @@ import moment from 'moment';
 import { useVendorSelection } from '@/hooks/useVendors';
 import { getSarRate } from '@/lib/partConstants';
 import { catalogCodeKey, splitItemCode } from '@/lib/analysisUtils';
+import { isShort, suggestedQuantity } from '@/lib/orderQuantity';
 
 // The report readers (xlsx, pdf.js) are large: they load only when a new analysis or a re-run needs them,
 // so opening the page to look at the stock status stays fast.
 const AnalysisRunner = lazy(() => import('@/components/AnalysisRunner'));
 
 // Stock status of an analysis row after its minimum changes (same rule as the analysis itself).
-function withMinimum(row, minimum) {
+export function withMinimum(row, minimum, coverMonths = 12) {
   const current = Number(row.current_stock) || 0;
-  const needsPurchase = current < minimum;
+  const needsPurchase = isShort(current, minimum);
   return {
     minimum_stock: minimum,
-    recommended_quantity: needsPurchase ? minimum - current : 0,
+    recommended_quantity: needsPurchase
+      ? suggestedQuantity({ current, minimum, monthly: row.monthly_consumption ?? null, coverMonths })
+      : 0,
     status: !needsPurchase ? 'sufficient' : current <= 0 ? 'critical' : 'low',
   };
 }
@@ -99,7 +102,8 @@ export default function Analysis() {
         toast({ title: 'Not in the master list', description: `${row.item_code} was not found in the master list`, variant: 'destructive' });
         return false;
       }
-      const changes = withMinimum(row, minimum);
+      const coverMonths = Number(vendors.find(v => v.id === selectedVendor)?.order_cover_months) || 12;
+      const changes = withMinimum(row, minimum, coverMonths);
       await Promise.all([
         ...matches.map(mi => base44.entities.MasterItem.update(mi.id, { minimum_stock: minimum })),
         base44.entities.AnalysisItem.update(row.id, changes),
