@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, FileSpreadsheet, FlaskConical, Warehouse as WarehouseIcon, ListChecks, Monitor,
-  TrendingDown, BookOpen, PackageOpen, Menu, X, ChevronDown, Settings,
+  TrendingDown, BookOpen, PackageOpen, Menu, X, ChevronDown, Settings, ScanLine,
 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -27,6 +27,7 @@ const mainNav = [
   { path: '/analysis', label: 'Stock', icon: FlaskConical, tabs: stockTabs },
   { path: '/part-list', label: 'Parts', icon: ListChecks, tabs: partsTabs },
   { path: '/non-stock', label: 'Non Stock', icon: PackageOpen },
+  { path: '/stocktake', label: 'Stocktake', icon: ScanLine },
 ];
 
 const setupNav = [
@@ -36,7 +37,9 @@ const setupNav = [
   { path: '/device-models', label: 'Device Models', icon: Monitor },
 ];
 
-const isActive = (item, pathname) => item.tabs ? item.tabs.some(t => t.path === pathname) : item.path === pathname;
+const isActive = (item, pathname) => item.tabs
+  ? item.tabs.some(t => t.path === pathname)
+  : item.path === pathname || (item.path !== '/' && pathname.startsWith(`${item.path}/`));
 
 const allNavItems = [...mainNav.flatMap(i => i.tabs || [i]), ...setupNav];
 

@@ -20,6 +20,9 @@ const InventoryTracking = lazy(() => import('@/pages/InventoryTracking'));
 const Consumption = lazy(() => import('@/pages/Consumption'));
 const PartsCatalog = lazy(() => import('@/pages/PartsCatalog'));
 const NonStockItems = lazy(() => import('@/pages/NonStockItems'));
+const Stocktake = lazy(() => import('@/pages/Stocktake'));
+const StocktakeSession = lazy(() => import('@/pages/StocktakeSession'));
+const StocktakeReport = lazy(() => import('@/pages/StocktakeReport'));
 
 const PageFallback = () => (
   <div className="flex items-center justify-center py-20">
@@ -67,6 +70,9 @@ const AuthenticatedApp = () => {
         <Route path="/consumption" element={<Consumption />} />
         <Route path="/parts-catalog" element={<PartsCatalog />} />
         <Route path="/non-stock" element={<NonStockItems />} />
+        <Route path="/stocktake" element={<Stocktake />} />
+        <Route path="/stocktake/:sessionId" element={<StocktakeSession />} />
+        <Route path="/stocktake/:sessionId/report" element={<StocktakeReport />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

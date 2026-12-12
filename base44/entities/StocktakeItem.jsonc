@@ -1,0 +1,126 @@
+{
+  "name": "StocktakeItem",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "title": "Stocktake Session"
+    },
+    "warehouse_id": {
+      "type": "string",
+      "title": "Warehouse"
+    },
+    "item_code": {
+      "type": "string",
+      "title": "Item Code"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "Barcode"
+    },
+    "description": {
+      "type": "string",
+      "title": "Description"
+    },
+    "quantity": {
+      "type": "number",
+      "title": "Counted Quantity",
+      "default": 0
+    },
+    "previous_quantity": {
+      "type": "number",
+      "title": "Previous Count",
+      "default": 0
+    },
+    "entry_method": {
+      "type": "string",
+      "title": "Entry Method",
+      "enum": [
+        "scan",
+        "manual"
+      ],
+      "enumColors": [
+        "blue",
+        "gray"
+      ],
+      "default": "scan"
+    },
+    "match_source": {
+      "type": "string",
+      "title": "Matched By",
+      "enum": [
+        "barcode",
+        "code",
+        "manual"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "gray"
+      ],
+      "default": "barcode"
+    }
+  },
+  "required": [
+    "session_id",
+    "item_code"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

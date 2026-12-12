@@ -4,13 +4,15 @@
   "properties": {
     "snapshot_id": {
       "type": "string",
-      "title": "Snapshot",
-      "relation": "InventorySnapshot"
+      "title": "Snapshot"
     },
     "vendor_id": {
       "type": "string",
-      "title": "Vendor",
-      "relation": "Vendor"
+      "title": "Vendor"
+    },
+    "warehouse_id": {
+      "type": "string",
+      "title": "Warehouse"
     },
     "item_code": {
       "type": "string",
@@ -28,7 +30,6 @@
   },
   "required": [
     "snapshot_id",
-    "vendor_id",
     "item_code"
   ]
 }
