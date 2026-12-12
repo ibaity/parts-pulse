@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { parsePastedList, planAdds, findMasterItem } from '@/lib/manualOrder';
+import { parsePastedList, readPastedList, planAdds, findMasterItem } from '@/lib/manualOrder';
 
 test('parses tab, comma and spaces; skips header and blanks', () =>
   expect(parsePastedList('Item Code\tQty\r\nD0064730\t4\r\n\r\nIMM0071190, 2\nD0099999')).toEqual([
@@ -29,3 +29,12 @@ test('planAdds creates known parts with master data and unknown codes as bare pa
   ]);
   expect(plan.notFound).toEqual(['D0099999']);
 });
+
+test('codes written with spaces keep their quantity', () =>
+  expect(parsePastedList('IMM 0064730 2\nD IMMU 0071190 3')).toEqual([{ code: 'IMM 0064730', quantity: 2 }, { code: 'D IMMU 0071190', quantity: 3 }]));
+test('a description between code and quantity is ignored', () =>
+  expect(parsePastedList('D0064730  Wash pump  4')).toEqual([{ code: 'D0064730', quantity: 4 }]));
+test('thousands separator in a tab-separated quantity', () =>
+  expect(parsePastedList('D0011111\t1,000')).toEqual([{ code: 'D0011111', quantity: 1000 }]));
+test('readPastedList counts lines it could not read', () =>
+  expect(readPastedList('Item Code\tQty\nD0064730\t4\nhello there').skipped).toBe(2));

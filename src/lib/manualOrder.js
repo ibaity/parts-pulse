@@ -9,30 +9,55 @@ export function findMasterItem(masterItems, code, { partial = false } = {}) {
     || null;
 }
 
-const toQuantity = (value) => {
-  const n = parseInt(String(value ?? '').trim(), 10);
-  return n > 0 ? n : 1;
+const INTEGER = /^\d{1,3}(?:,\d{3})+$|^\d+$/;
+const toInteger = (value) => {
+  const t = String(value ?? '').trim();
+  return INTEGER.test(t) ? parseInt(t.replace(/,/g, ''), 10) : NaN;
 };
 
+// One line -> { code, quantity } or null. The code runs up to its first part with a digit, so "IMM 0064730"
+// and "D IMMU 0071190" stay whole; the quantity is the last field when it is a whole number (default 1);
+// anything in between (a description) is ignored.
+function readLine(line) {
+  const cells = /[\t;]/.test(line) ? line.split(/[\t;]+/)
+    : line.includes(',') ? line.split(',')
+      : line.split(/\s{2,}/);
+  const tokens = cells.length > 1 ? null : line.split(/\s+/);
+  const parts = (tokens || cells).map(c => c.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+
+  let codeEnd = -1;
+  if (tokens) {
+    codeEnd = parts.findIndex(t => /\d/.test(t));
+  } else if (/\d/.test(parts[0])) {
+    codeEnd = 0;
+  }
+  if (codeEnd < 0) return null;
+  const code = parts.slice(0, codeEnd + 1).join(' ').toUpperCase();
+  if (!catalogCodeKey(code)) return null;
+  const last = parts.length - 1 > codeEnd ? toInteger(parts[parts.length - 1]) : NaN;
+  return { code, quantity: last > 0 ? last : 1 };
+}
+
 // One part per line, as copied from Excel or an email: "code<tab>qty", "code, qty", "code qty" or just "code".
-// Blank lines and header rows (no digit in the code) are skipped; the same part twice is added up.
-export function parsePastedList(text) {
+// The same part twice is added up. `skipped` counts non-blank lines with no part code (e.g. a header row).
+export function readPastedList(text) {
   const byKey = new Map();
+  let skipped = 0;
   for (const raw of (text || '').split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const fields = /[\t,;]/.test(line) ? line.split(/[\t,;]+/) : line.split(/\s+/);
-    const code = (fields[0] || '').trim().toUpperCase();
-    if (!/\d/.test(code)) continue;
-    const key = catalogCodeKey(code);
-    if (!key) continue;
-    const quantity = toQuantity(fields[1]);
+    const entry = readLine(line);
+    if (!entry) { skipped += 1; continue; }
+    const key = catalogCodeKey(entry.code);
     const seen = byKey.get(key);
-    if (seen) seen.quantity += quantity;
-    else byKey.set(key, { code, quantity });
+    if (seen) seen.quantity += entry.quantity;
+    else byKey.set(key, entry);
   }
-  return [...byKey.values()];
+  return { entries: [...byKey.values()], skipped };
 }
+
+export const parsePastedList = (text) => readPastedList(text).entries;
 
 // What to save for a list of {code, quantity}: a part already on the manual list gets its quantity raised,
 // a master part is created with its description and price, an unknown code is created bare and reported.

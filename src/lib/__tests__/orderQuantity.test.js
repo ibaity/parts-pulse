@@ -28,3 +28,8 @@ test('monthlyConsumption: a part with no drop uses 0 a month', () => {
   expect(m.get(catalogCodeKey('D1'))).toBe(0);
 });
 test('monthlyConsumption: empty history returns empty Map', () => expect(monthlyConsumption([]).size).toBe(0));
+
+test('history shorter than 28 days gives no monthly use (falls back to the minimum)', () => {
+  const m = monthlyConsumption([run('2026-05-01T00:00:00Z', [item('D1', 10)]), run('2026-05-01T06:00:00Z', [item('D1', 7)])]);
+  expect(m.has(catalogCodeKey('D1'))).toBe(false);
+});

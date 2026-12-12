@@ -99,3 +99,13 @@ export function buildOrderSheet(results, manualItems) {
     total: included.reduce((sum, r) => sum + r.quantity * r.unit_price, 0),
   };
 }
+
+// What a quantity typed on a sheet row saves. A row from the report that also holds parts you added keeps
+// those parts and saves the rest on the report row; it cannot go below what you added.
+export function quantityChange(row, quantity) {
+  const qty = Math.max(Math.round(Number(quantity) || 0), 0);
+  if (row.source === 'manual') return { source: 'manual', manual_id: row.manual_id, quantity: Math.max(qty, 1) };
+  const added = Number(row.added_quantity) || 0;
+  if (qty < added) return { error: `This part includes ${added} you added. Remove those first (open the row) to order fewer.` };
+  return { source: 'analysis', id: row.id, quantity: qty - added };
+}

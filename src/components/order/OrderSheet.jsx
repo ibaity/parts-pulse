@@ -30,8 +30,8 @@ function QuantityInput({ value, onSave, label, disabled }) {
     if (draft === null) return;
     const n = parseInt(draft, 10);
     const next = Number.isFinite(n) && n >= 0 ? n : Number(value);
-    setDraft(null);
     if (next !== Number(value)) await onSave(next);
+    setDraft(null); // a refused or failed save shows the saved quantity again
   };
   return (
     <Input

@@ -17,6 +17,7 @@ import { getSarRate } from '@/lib/partConstants';
 import { catalogCodeKey, splitItemCode } from '@/lib/analysisUtils';
 import { isShort, suggestedQuantity } from '@/lib/orderQuantity';
 import { planAdds } from '@/lib/manualOrder';
+import { quantityChange } from '@/lib/orderSheet';
 
 // The report readers (xlsx, pdf.js) are large: they load only when a new analysis or a re-run needs them,
 // so opening the page to look at the stock status stays fast.
@@ -178,10 +179,15 @@ export default function Analysis() {
     }
   };
 
-  // Order quantity from the sheet: a row that also holds parts you added keeps that part and saves the rest.
-  const handleSheetQuantity = (row, quantity) => (row.source === 'manual'
-    ? handleUpdateQuantity({ source: 'manual', manual_id: row.manual_id }, Math.max(quantity, 1))
-    : handleUpdateQuantity({ source: 'analysis', id: row.id }, Math.max(quantity - row.added_quantity, 0)));
+  // Order quantity from the sheet: a row that also holds parts you added keeps them and saves the rest.
+  const handleSheetQuantity = async (row, quantity) => {
+    const change = quantityChange(row, quantity);
+    if (change.error) {
+      toast({ title: 'Quantity not changed', description: change.error, variant: 'destructive' });
+      return false;
+    }
+    return handleUpdateQuantity(change, change.quantity);
+  };
 
   // Leaves a part out of this order (or puts it back); remembered for this report only.
   const handleToggleExcluded = async (row) => {

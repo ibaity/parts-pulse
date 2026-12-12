@@ -50,3 +50,11 @@ test('an analysis row absent from the report is flagged missing', () => {
   const s = buildOrderSheet([row('x', 'D0000009', 'critical', 0, 2, 2, { warehouse_breakdown: {} })], []);
   expect(s.outOfStock[0].missing).toBe(true);
 });
+
+import { quantityChange } from '@/lib/orderSheet';
+test('quantity on a merged row below what you added is refused', () =>
+  expect(quantityChange({ source: 'analysis', id: 'b', added_quantity: 5 }, 3)).toEqual({ error: 'This part includes 5 you added. Remove those first (open the row) to order fewer.' }));
+test('quantity on a merged row saves the report part of it', () =>
+  expect(quantityChange({ source: 'analysis', id: 'b', added_quantity: 5 }, 12)).toEqual({ source: 'analysis', id: 'b', quantity: 7 }));
+test('a manual row keeps at least 1', () =>
+  expect(quantityChange({ source: 'manual', manual_id: 'm1', added_quantity: 2 }, 0)).toEqual({ source: 'manual', manual_id: 'm1', quantity: 1 }));

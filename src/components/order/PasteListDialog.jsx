@@ -4,18 +4,19 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2 } from 'lucide-react';
 import { catalogCodeKey } from '@/lib/analysisUtils';
-import { parsePastedList, findMasterItem } from '@/lib/manualOrder';
+import { readPastedList, findMasterItem } from '@/lib/manualOrder';
 
 // Paste parts copied from Excel or an email, check what was recognised, then add them all at once.
 export default function PasteListDialog({ open, onOpenChange, masterItems, onOrder, onAddParts }) {
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
 
-  const lines = useMemo(() => parsePastedList(text).map(entry => {
+  const { entries, skipped } = useMemo(() => readPastedList(text), [text]);
+  const lines = useMemo(() => entries.map(entry => {
     const item = findMasterItem(masterItems, entry.code);
     const code = item ? (item.mediserv_item_code || item.manufacturer_item_code) : entry.code;
     return { ...entry, code, item, onOrder: onOrder(catalogCodeKey(code)) };
-  }), [text, masterItems, onOrder]);
+  }), [entries, masterItems, onOrder]);
   const unknown = lines.filter(l => !l.item).length;
 
   const add = async () => {
@@ -57,6 +58,11 @@ export default function PasteListDialog({ open, onOpenChange, masterItems, onOrd
               </tbody>
             </table>
           </div>
+        )}
+        {skipped > 0 && (
+          <p className="text-xs text-warning">
+            {skipped} {skipped === 1 ? 'line has' : 'lines have'} no part code and will be skipped (a header row is fine).
+          </p>
         )}
         {unknown > 0 && (
           <p className="text-xs text-muted-foreground">

@@ -3,6 +3,8 @@ import { computePeriods } from '@/lib/consumptionFromRuns';
 
 const DAY = 86400000;
 const DAYS_PER_MONTH = 30.44;
+// Reports closer together than this say too little about monthly use (one bad day would look like a year's worth).
+const MIN_HISTORY_DAYS = 28;
 
 // A part needs ordering once its stock is at or below its minimum. A minimum of 0 means "do not stock".
 export function isShort(current, minimum) {
@@ -22,7 +24,8 @@ export function suggestedQuantity({ current, minimum, monthly, coverMonths = 12 
 }
 
 // Average monthly use per part key from consecutive analysis runs (a stock drop between two reports is use;
-// a rise is a delivery and counts as 0). A part gets a value only when it appears in at least two runs.
+// a rise is a delivery and counts as 0). A part gets a value only when it appears in at least two runs
+// that are at least 28 days apart.
 export function monthlyConsumption(runsWithItems) {
   const result = new Map();
   if (!runsWithItems || runsWithItems.length < 2) return result;
@@ -48,7 +51,9 @@ export function monthlyConsumption(runsWithItems) {
 
   for (const [key, s] of seen) {
     if (s.count < 2) continue;
-    const months = Math.max((s.last - s.first) / DAY / DAYS_PER_MONTH, 1 / DAYS_PER_MONTH);
+    const days = (s.last - s.first) / DAY;
+    if (days < MIN_HISTORY_DAYS) continue;
+    const months = days / DAYS_PER_MONTH;
     result.set(key, Math.round(((used.get(key) || 0) / months) * 10) / 10);
   }
   return result;
