@@ -15,13 +15,13 @@ in the same place. No tracking after the order is sent (explicit non-goal).
 ## Non-goals / anti-goals
 - No "ordered / in transit / received" tracking.
 - No new order page or order-draft entity (would duplicate the Stock Status table).
-- No target stock level / pack size yet (deferred until the user tries this).
+- No pack size / minimum order quantity yet.
 - Engineer stock stays excluded from the count.
 - Anti-goal: parts with minimum 0 must NOT become shortages (0 ≤ 0) — the new rule only applies when minimum > 0.
 
 ## Approaches considered
-- **A. Quick-add bar inside Stock Status + bulk paste + merge duplicates + clear list** — chosen: one page, highest value, small change.
-- B. A + target stock level — deferred; needs a new field and changes the numbers the user knows.
+- **A. Quick-add bar inside Stock Status + bulk paste + merge duplicates + clear list** — chosen.
+- B. A + consumption-based quantity — chosen together with A after the user asked for quantities based on consumption.
 - C. Separate "Prepare Order" page — rejected; duplicates Stock Status and adds a step.
 
 ## Design
@@ -29,7 +29,19 @@ in the same place. No tracking after the order is sent (explicit non-goal).
    `needsPurchase = min > 0 && current <= min`. Status: `critical` when current ≤ 0, else `low`.
    Manual "stock is enough" hint (`ResultsTable.jsx` `stockIsEnough`) becomes `current > min`.
    Saved analyses keep their old status until re-run; the user re-runs the latest report once (existing Re-run button).
-2. **Suggested quantity when stock = minimum**: `min − current` would be 0. Rule: see "Open question".
+2. **Consumption-based suggested quantity** (user decision: cover one year):
+   `suggested = ceil(monthly_consumption × cover_months + min − current)`, never below 0, only for shortage rows.
+   - `cover_months`: new Vendor field `order_cover_months`, default **12**, editable per vendor.
+   - `monthly_consumption`: average monthly drop in main (counted-warehouse) stock over the completed runs of the
+     last 12 months, reusing `computePeriods` from `src/lib/consumptionFromRuns.js` (restocks count as 0, so it
+     slightly under-counts periods with deliveries — known limitation).
+   - Computed at analysis time in `src/lib/analysisFlow.js` (loads past runs' items with only the needed fields)
+     and saved on a new AnalysisItem field `monthly_consumption`, so opening Stock Status stays fast.
+     `withMinimum` in `Analysis.jsx` uses the saved value when the minimum is edited.
+   - No history (fewer than 2 runs covering the part): fall back to `min − current`; when stock = minimum, suggest `min`.
+   - Stock Status shows a "Monthly use" column next to the quantity so the user sees why; quantity stays editable.
+   - Consumption only sets **how much** to order; only the minimum decides **what** is short.
+   - Existing runs get the new numbers after one Re-run of the latest report.
 3. **Quick-add bar in Stock Status**: reuse the code lookup of `ManualOrderPanel` (exact part key, then partial)
    as a compact bar above the Stock Status table; Enter adds; live preview of description + price.
    Shown also when there is no analysis yet. The New Analysis tab keeps its panel.
@@ -43,8 +55,6 @@ in the same place. No tracking after the order is sent (explicit non-goal).
    and updates local state instead of reloading the whole list.
 8. Manual list load limit 200 → load all (`fetchAll`).
 
-## Open question (user)
-Suggested quantity for a part whose stock equals its minimum.
 
 ## Left to the builder
 Exact layout of the bar/dialog, toast wording, splitting helpers into `src/lib`.
