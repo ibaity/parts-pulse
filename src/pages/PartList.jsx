@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { fetchAll } from '@/lib/fetchAll';
 import { groupUnknownItems, findMasterDuplicates } from '@/lib/dedupe';
@@ -9,7 +9,7 @@ import MasterItemsTable from '@/components/MasterItemsTable';
 import UnknownItemsTable from '@/components/UnknownItemsTable';
 import MasterItemDialog from '@/components/MasterItemDialog';
 import { Button } from '@/components/ui/button';
-import { PackageSearch, AlertCircle, Plus, Clock, Copy, Tag } from 'lucide-react';
+import { PackageSearch, AlertCircle, Plus, Copy, Tag } from 'lucide-react';
 import PriceUpdateDialog from '@/components/PriceUpdateDialog';
 import MergeDuplicatesDialog from '@/components/MergeDuplicatesDialog';
 import { getCurrencySymbol, getSarRate } from '@/lib/partConstants';
@@ -98,20 +98,13 @@ export default function PartList() {
 
   return (
     <div className="p-4 sm:p-8 space-y-6">
-      <PageHeader icon={PackageSearch} title="Part List" subtitle="Manage all parts and classify unknown items from stock reports" />
+      <PageHeader
+        icon={PackageSearch}
+        title="Part List"
+        subtitle={`Edit parts and classify unknown items.${selectedVendor && lastStockUpdate ? ` Stock as of ${new Date(lastStockUpdate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}.` : ''}`}
+      />
 
       <VendorNotice />
-
-      {selectedVendor && lastStockUpdate && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-primary/5 border border-primary/20 rounded-xl">
-          <Clock className="w-4 h-4 text-primary shrink-0" />
-          <span className="text-sm text-muted-foreground">Last stock update:</span>
-          <span className="text-sm font-semibold text-primary">
-            {new Date(lastStockUpdate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-          </span>
-          <span className="text-xs text-muted-foreground ml-auto hidden sm:inline">Based on latest PDF analysis</span>
-        </div>
-      )}
 
       {selectedVendor && (
         loading ? (
@@ -151,7 +144,7 @@ export default function PartList() {
               {activeTab === 'unknown' ? (
                 <>
                   {unknownItems.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8 text-center">No unknown items. All matched!</p>
+                    <p className="text-sm text-muted-foreground py-8 text-center">Every code in the stock report matches a part in the list.</p>
                   ) : (
                     <UnknownItemsTable
                      items={unknownItems}
@@ -181,23 +174,32 @@ export default function PartList() {
                       </Button>
                     </div>
                   )}
-                  <div className="flex flex-wrap justify-end gap-2 mb-3">
-                    <ExchangeRateButton
-                      masterFile={latestFile}
-                      rate={sarRate}
-                      onSaved={(rate) => setLatestFile(prev => ({ ...prev, sar_rate: rate }))}
-                    />
-                    <Button size="sm" variant="outline" onClick={() => setPriceOpen(true)}>
-                      <Tag className="w-4 h-4 mr-1" /> Update prices
-                    </Button>
-                    <Button size="sm" onClick={() => setAddPartOpen(true)}>
-                      <Plus className="w-4 h-4 mr-1" /> Add Part
-                    </Button>
-                  </div>
                   {masterItems.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8 text-center">No master items yet. Upload a master file first.</p>
+                    <div className="py-10 text-center">
+                      <p className="text-sm font-medium">No parts yet</p>
+                      <p className="text-xs text-muted-foreground mt-1">Upload a master file, or add the first part by hand.</p>
+                      <div className="mt-4 flex justify-center gap-2">
+                        <Button asChild size="sm" variant="outline"><Link to="/master-files">Upload a master file</Link></Button>
+                        <Button size="sm" onClick={() => setAddPartOpen(true)}><Plus className="w-4 h-4 mr-1" /> Add part</Button>
+                      </div>
+                    </div>
                   ) : (
                     <MasterItemsTable
+                      actions={(
+                        <>
+                          <ExchangeRateButton
+                            masterFile={latestFile}
+                            rate={sarRate}
+                            onSaved={(rate) => setLatestFile(prev => ({ ...prev, sar_rate: rate }))}
+                          />
+                          <Button size="sm" variant="outline" className="h-10 sm:h-9" onClick={() => setPriceOpen(true)}>
+                            <Tag className="w-4 h-4 mr-1" /> Update prices
+                          </Button>
+                          <Button size="sm" className="h-10 sm:h-9" onClick={() => setAddPartOpen(true)}>
+                            <Plus className="w-4 h-4 mr-1" /> Add part
+                          </Button>
+                        </>
+                      )}
                       items={masterItems}
                       currency={fileCurrency}
                       sarRate={sarRate}

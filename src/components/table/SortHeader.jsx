@@ -5,7 +5,7 @@ export default function SortHeader({ label, sortKey, activeKey, direction, onSor
   const isActive = sortKey === activeKey;
   const alignClass = align === 'right' ? 'justify-end' : align === 'center' ? 'justify-center' : 'justify-start';
   return (
-    <th className={cn('p-2 font-medium whitespace-nowrap', alignClass)}>
+    <th className={cn('p-2 text-xs font-medium text-muted-foreground whitespace-nowrap', alignClass)}>
       <button
         onClick={() => onSort(sortKey)}
         className={cn(
