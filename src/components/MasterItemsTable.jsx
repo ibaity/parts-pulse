@@ -35,7 +35,7 @@ const MISSING_FILTERS = [
   { key: 'description', label: 'No description', test: i => !(i.description || '').trim() },
 ];
 
-export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, currency, sarRate, stockMap = {}, warehouseNames = [] }) {
+export default function MasterItemsTable({ actions, items, fileId, onDeleted, onSaved, currency, sarRate, stockMap = {}, warehouseNames = [] }) {
   // Column order: Total, then main warehouses, then engineer warehouses.
   const orderedWarehouses = useMemo(
     () => [...warehouseNames.filter(w => !isEngineerWarehouse(w)), ...warehouseNames.filter(isEngineerWarehouse)],
@@ -156,20 +156,22 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search by code, description, or category..."
-            className="pl-9 h-9"
+            placeholder="Search code, description or category"
+            aria-label="Search parts"
+            className="pl-9 h-10 sm:h-9"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {actions}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-9">
+              <Button variant="outline" size="sm" className="h-10 sm:h-9">
                 <Columns3 className="w-4 h-4 mr-2" />
                 Columns
               </Button>
@@ -190,7 +192,7 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
             </DropdownMenuContent>
           </DropdownMenu>
           {dirtyIds.length > 0 && (
-            <Button onClick={handleSave} disabled={saving} size="sm">
+            <Button onClick={handleSave} disabled={saving} size="sm" className="h-10 sm:h-9">
               {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
               Save Changes ({dirtyIds.length})
             </Button>
@@ -199,7 +201,7 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">Missing:</span>
+        <span className="text-xs text-muted-foreground">Show parts missing:</span>
         {MISSING_FILTERS.map(f => {
           const active = missing.includes(f.key);
           return (
@@ -207,7 +209,7 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
               key={f.key}
               size="sm"
               variant={active ? 'default' : 'outline'}
-              className="h-7 px-2.5 text-xs"
+              className="h-9 sm:h-8 px-3 text-xs"
               aria-pressed={active}
               onClick={() => toggleMissing(f.key)}
             >
@@ -217,7 +219,7 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
           );
         })}
         {missing.length > 0 && (
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setMissing([])}>
+          <Button size="sm" variant="ghost" className="h-9 sm:h-8 px-2 text-xs" onClick={() => setMissing([])}>
             <X className="w-3.5 h-3.5 mr-1" /> Clear
           </Button>
         )}
@@ -237,13 +239,13 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
               {visibleCols.unit_price && showsSar(currency, sarRate) && <SortHeader label="Price (SAR)" sortKey="unit_price" activeKey={sortKey} direction={sortDir} onSort={toggleSort} align="right" />}
               {visibleCols.unit && <SortHeader label="Unit" sortKey="unit" activeKey={sortKey} direction={sortDir} onSort={toggleSort} />}
               {warehouseNames.length > 0 && (
-                <th className="text-right p-2 font-medium whitespace-nowrap text-xs" title="Main warehouses only — engineers' stock is not counted">Total (main)</th>
+                <th className="text-right p-2 font-medium whitespace-nowrap text-xs text-muted-foreground" title="Main warehouses only — engineers' stock is not counted">Total (main)</th>
               )}
               {hasEngineers && (
-                <th className="text-right p-2 font-medium whitespace-nowrap text-xs bg-accent/5" title="Total stock held by engineers (E… warehouses), not counted in the total">Engineers</th>
+                <th className="text-right p-2 font-medium whitespace-nowrap text-xs text-muted-foreground bg-accent/5" title="Total stock held by engineers (E… warehouses), not counted in the total">Engineers</th>
               )}
               {orderedWarehouses.map(wh => (
-                <th key={wh} className={`text-right p-2 font-medium whitespace-nowrap text-xs ${isEngineerWarehouse(wh) ? 'bg-accent/5' : ''}`}>{wh}</th>
+                <th key={wh} className={`text-right p-2 font-medium whitespace-nowrap text-xs text-muted-foreground ${isEngineerWarehouse(wh) ? 'bg-accent/5' : ''}`}>{wh}</th>
               ))}
               <th className="text-center p-2 font-medium whitespace-nowrap"></th>
             </tr>
@@ -267,27 +269,27 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                     })()}
                   </td>
                   {visibleCols.mediserv_item_code && (
-                    <td className="p-1">
+                    <td className="p-1 min-w-[11rem]">
                       <input
-                        className="w-full bg-transparent rounded px-1 py-1 font-mono text-xs focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                        className="w-full bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none font-mono text-sm"
                         value={getValue(item, 'mediserv_item_code')}
                         onChange={e => updateField(item.id, 'mediserv_item_code', e.target.value)}
                       />
                     </td>
                   )}
                   {visibleCols.manufacturer_item_code && (
-                    <td className="p-1">
+                    <td className="p-1 min-w-[11rem]">
                       <input
-                        className="w-full bg-transparent rounded px-1 py-1 font-mono text-xs focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                        className="w-full bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none font-mono text-sm"
                         value={getValue(item, 'manufacturer_item_code')}
                         onChange={e => updateField(item.id, 'manufacturer_item_code', e.target.value)}
                       />
                     </td>
                   )}
                   {visibleCols.description && (
-                    <td className="p-1">
+                    <td className="p-1 min-w-[18rem]">
                       <input
-                        className="w-full bg-transparent rounded px-1 py-1 text-xs focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                        className="w-full bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none text-sm"
                         value={getValue(item, 'description')}
                         onChange={e => updateField(item.id, 'description', e.target.value)}
                       />
@@ -299,14 +301,14 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                         value={getValue(item, 'category') || 'uncategorized'}
                         onValueChange={v => updateField(item.id, 'category', v === 'uncategorized' ? '' : v)}
                       >
-                        <SelectTrigger className="h-7 text-xs w-[170px]">
+                        <SelectTrigger className="h-9 text-sm w-[230px]" aria-label="Category">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="uncategorized">— None —</SelectItem>
                           {PART_CATEGORIES.map(c => (
                             <SelectItem key={c.value} value={c.value}>
-                              {c.label} <span className="text-muted-foreground text-[10px]">({c.desc})</span>
+                              {c.label} <span className="text-muted-foreground text-xs">({c.desc})</span>
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -317,7 +319,7 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                     <td className="p-1">
                       <input
                         type="number"
-                        className="w-20 bg-transparent rounded px-1 py-1 text-right text-xs font-medium focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                        className="bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none w-20 text-right text-sm font-medium tabular-nums"
                         value={getValue(item, 'minimum_stock')}
                         onChange={e => updateField(item.id, 'minimum_stock', e.target.value)}
                       />
@@ -325,12 +327,11 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                   )}
                   {visibleCols.unit_price && (
                     <td className="p-1">
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs text-muted-foreground shrink-0">{currencySymbol}</span>
+                      <div className="flex items-center justify-end">
                         <input
                           type="number"
                           step="0.01"
-                          className="w-24 bg-transparent rounded px-1 py-1 text-right text-xs font-medium focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                          className="bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none w-24 text-right text-sm font-medium tabular-nums"
                           value={edits[item.id]?.unit_price !== undefined ? edits[item.id].unit_price : (item.unit_price ?? '') === '' ? '' : Number(item.unit_price).toFixed(2)}
                           onChange={e => updateField(item.id, 'unit_price', e.target.value)}
                         />
@@ -338,33 +339,33 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                     </td>
                   )}
                   {visibleCols.unit_price && showsSar(currency, sarRate) && (
-                    <td className="p-1 text-right text-xs font-medium tabular-nums whitespace-nowrap">
+                    <td className="p-1 text-right text-sm font-medium tabular-nums whitespace-nowrap">
                       <bdi>{Number(getValue(item, 'unit_price')) > 0 ? formatSar(getValue(item, 'unit_price'), sarRate) : '—'}</bdi>
                     </td>
                   )}
                   {visibleCols.unit && (
                     <td className="p-1">
                       <input
-                        className="w-20 bg-transparent rounded px-1 py-1 text-xs focus:bg-white focus:ring-1 focus:ring-primary outline-none"
+                        className="bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none w-20 text-sm"
                         value={getValue(item, 'unit')}
                         onChange={e => updateField(item.id, 'unit', e.target.value)}
                       />
                     </td>
                   )}
                   {warehouseNames.length > 0 && (
-                    <td className="p-2 text-right text-xs font-semibold">
+                    <td className="p-2 text-right text-sm font-semibold tabular-nums">
                       {getStock(item)?.total ?? '—'}
                     </td>
                   )}
                   {hasEngineers && (
-                    <td className="p-2 text-right text-xs text-muted-foreground bg-accent/5">
+                    <td className="p-2 text-right text-sm text-muted-foreground tabular-nums bg-accent/5">
                       {getStock(item) ? (getStock(item).engineers || '—') : '—'}
                     </td>
                   )}
                   {orderedWarehouses.map(wh => {
                     const qty = getStock(item)?.breakdown?.[wh]?.quantity;
                     return (
-                      <td key={wh} className={`p-2 text-right text-xs ${isEngineerWarehouse(wh) ? 'bg-accent/5' : ''}`}>
+                      <td key={wh} className={`p-2 text-right text-sm tabular-nums ${isEngineerWarehouse(wh) ? 'bg-accent/5' : ''}`}>
                         {qty !== undefined ? qty : '—'}
                       </td>
                     );
@@ -373,7 +374,8 @@ export default function MasterItemsTable({ items, fileId, onDeleted, onSaved, cu
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                      className="h-9 w-9 text-muted-foreground hover:text-destructive"
+                      aria-label={`Delete ${item.mediserv_item_code || item.description || 'part'}`}
                       onClick={() => setDeleteTarget(item)}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
