@@ -97,3 +97,7 @@ Work one page at a time, in the order below. Do not restyle several pages in one
 
 - Should Stocktake stay Arabic while the rest of the app is English? Recommended: yes, but add a language switch later rather than mixing per page.
 - Dark mode tokens in `src/index.css` are the unmodified shadcn defaults and do not match the green brand. Nothing uses them. Either design them properly or remove the `.dark` block.
+
+## Tools
+
+- **unslop** (plugin, enabled for this project in `.claude/settings.json`): run `/unslop` on a screen to audit it for AI-looking tells (gradients, glows, emoji labels, uneven spacing) and fix them. Use it after a page passes the checklist above, not instead of it. Credit: Damir Sokolovsky, CC BY 4.0.
