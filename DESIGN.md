@@ -85,7 +85,7 @@ Work one page at a time, in the order below. Do not restyle several pages in one
 
 ### Order of work
 
-1. ~~Stock (Analysis, order sheet)~~ done; Consumption next: the daily workflow
+1. ~~Stock (Analysis, order sheet)~~ and ~~Consumption~~ done: the daily workflow
 2. Parts and Parts Catalog: lookup speed on mobile
 3. Stocktake (phone, scanning)
 4. Non Stock
