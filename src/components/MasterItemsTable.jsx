@@ -288,10 +288,14 @@ export default function MasterItemsTable({ actions, items, fileId, onDeleted, on
                   )}
                   {visibleCols.description && (
                     <td className="p-1 min-w-[18rem]">
-                      <input
-                        className="w-full bg-transparent rounded-md border border-transparent px-2 py-1.5 hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none text-sm"
+                      <textarea
+                        rows={1}
+                        aria-label="Description"
+                        title={getValue(item, 'description')}
+                        className="w-full resize-none bg-transparent rounded-md border border-transparent px-2 py-1.5 text-sm leading-snug [field-sizing:content] hover:border-input focus:bg-card focus:border-ring focus:ring-1 focus:ring-ring outline-none"
                         value={getValue(item, 'description')}
-                        onChange={e => updateField(item.id, 'description', e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+                        onChange={e => updateField(item.id, 'description', e.target.value.replace(/\n/g, ' '))}
                       />
                     </td>
                   )}
