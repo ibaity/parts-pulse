@@ -27,6 +27,12 @@ export function catalogCodeKey(code) {
   return stripCodePrefix(code).replace(/^0+(?=.)/, '');
 }
 
+// A key made only of digits (leading zeros are already dropped) is a real part number (Werfen/Immucor), never a brand name like "Werfen".
+// Such a code identifies the part whichever field (Mediserv or manufacturer) it was written in.
+export function isPartNumberKey(key) {
+  return /^\d{4,}$/.test(key || '');
+}
+
 // Search helper: typing "D006", "IMM006" or "006" finds D0064730 and IMM0064730 alike.
 export function codeIncludes(target, query) {
   const q = stripCodePrefix(query);

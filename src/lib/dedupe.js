@@ -1,4 +1,4 @@
-import { catalogCodeKey } from '@/lib/analysisUtils';
+import { catalogCodeKey, isPartNumberKey } from '@/lib/analysisUtils';
 import { findCatalogPart } from '@/lib/catalogLookup';
 
 const time = (r) => new Date(r.updated_date || r.created_date || 0).getTime();
@@ -10,6 +10,18 @@ const newestFirst = (a, b) => time(b) - time(a);
 // that have no mediserv code, and only when almost nobody else uses it.
 const MAX_SHARED_MANUFACTURER = 2;
 const MAX_GROUP_SIZE = 5;
+
+// One key per master record. A numeric part number wins whichever field holds it, so a record with
+// Mediserv "D0064799" and another with only manufacturer "0064799" are the same part.
+function identityKey(m, usage) {
+  const mediserv = catalogCodeKey(m.mediserv_item_code);
+  const maker = catalogCodeKey(m.manufacturer_item_code);
+  if (isPartNumberKey(mediserv)) return `p:${mediserv}`;
+  if (isPartNumberKey(maker) && usage.get(maker) <= MAX_SHARED_MANUFACTURER) return `p:${maker}`;
+  if (mediserv) return `m:${mediserv}`;
+  if (maker && usage.get(maker) <= MAX_SHARED_MANUFACTURER) return `f:${maker}`;
+  return null;
+}
 
 export function manufacturerUsage(masterItems) {
   const usage = new Map();
@@ -26,10 +38,8 @@ export function groupUnknownItems(unknownItems, masterItems) {
   const usage = manufacturerUsage(masterItems);
   const masterCodes = new Set();
   for (const m of masterItems) {
-    const mediserv = catalogCodeKey(m.mediserv_item_code);
-    const maker = catalogCodeKey(m.manufacturer_item_code);
-    if (mediserv) masterCodes.add(mediserv);
-    else if (maker && usage.get(maker) <= MAX_SHARED_MANUFACTURER) masterCodes.add(maker);
+    const key = identityKey(m, usage);
+    if (key) masterCodes.add(key.slice(2));
   }
   const groups = new Map();
   for (const u of unknownItems) {
@@ -51,11 +61,7 @@ export function findMasterDuplicates(masterItems) {
   const usage = manufacturerUsage(masterItems);
   const byKey = new Map();
   for (const m of masterItems) {
-    const mediserv = catalogCodeKey(m.mediserv_item_code);
-    const maker = catalogCodeKey(m.manufacturer_item_code);
-    let key = null;
-    if (mediserv) key = `m:${mediserv}`;
-    else if (maker && usage.get(maker) <= MAX_SHARED_MANUFACTURER) key = `f:${maker}`;
+    const key = identityKey(m, usage);
     if (!key) continue;
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(m);

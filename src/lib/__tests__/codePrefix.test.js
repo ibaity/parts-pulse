@@ -14,3 +14,18 @@ describe('catalogCodesInText', () => {
     expect(catalogCodesInText('E0064799 Wash Pump')).toContain('64799');
   });
 });
+
+import { findMasterDuplicates } from '@/lib/dedupe';
+describe('findMasterDuplicates (Werfen)', () => {
+  it('merges D-prefixed Mediserv code with a bare manufacturer number', () => {
+    const items = [
+      { id: 1, mediserv_item_code: 'D0064799', manufacturer_item_code: '' },
+      { id: 2, mediserv_item_code: '', manufacturer_item_code: '0064799' },
+      { id: 3, mediserv_item_code: 'IMMU0064799', manufacturer_item_code: 'Werfen' },
+      { id: 4, mediserv_item_code: 'D0011111', manufacturer_item_code: 'Werfen' },
+    ];
+    const { groups } = findMasterDuplicates(items);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].map(g => g.id).sort()).toEqual([1, 2, 3]);
+  });
+});

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { base44 } from '@/api/base44Client';
 import { fetchAll } from '@/lib/fetchAll';
-import { normalizeCode, catalogCodeKey } from '@/lib/analysisUtils';
+import { normalizeCode, catalogCodeKey, isPartNumberKey } from '@/lib/analysisUtils';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -109,15 +109,19 @@ export default function MasterFileUploader({ vendorId, onUploaded }) {
         const m = catalogCodeKey(mediserv);
         const f = catalogCodeKey(maker);
         if (m && !lookup.has(m)) lookup.set(m, item);
-        if (!m && f) {
+        // A numeric manufacturer code is the part number itself, so it also finds records written under that number.
+        if (isPartNumberKey(f) && !lookup.has(f)) lookup.set(f, item);
+        if (!m && f && !isPartNumberKey(f)) {
           makerCount.set(f, (makerCount.get(f) || 0) + 1);
           if (!makerLookup.has(f)) makerLookup.set(f, item);
         }
       };
       const findExisting = (mediserv, maker) => {
         const m = catalogCodeKey(mediserv);
-        if (m) return lookup.get(m);
         const f = catalogCodeKey(maker);
+        if (m && lookup.has(m)) return lookup.get(m);
+        if (isPartNumberKey(f) && lookup.has(f)) return lookup.get(f);
+        if (m) return undefined;
         return f && makerCount.get(f) === 1 ? makerLookup.get(f) : undefined;
       };
       existingItems.forEach(item => remember(item, item.mediserv_item_code, item.manufacturer_item_code));
