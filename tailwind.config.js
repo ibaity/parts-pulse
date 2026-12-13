@@ -44,6 +44,8 @@ module.exports = {
   			warning: 'hsl(var(--warning))',
   			critical: 'hsl(var(--critical))',
   			info: 'hsl(var(--info))',
+  			'accent-ink': 'hsl(var(--accent-ink))',
+  			'warning-ink': 'hsl(var(--warning-ink))',
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',

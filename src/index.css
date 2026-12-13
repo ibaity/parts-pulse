@@ -27,6 +27,9 @@
     --warning: 32 92% 44%;
     --critical: 0 72% 51%;
     --info: 262 58% 55%;
+    /* Darker twins of accent and warning for small text on light surfaces (4.5:1 on white). */
+    --accent-ink: 160 70% 23%;
+    --warning-ink: 28 90% 31%;
     --chart-1: 158 64% 38%;
     --chart-2: 160 60% 28%;
     --chart-3: 32 92% 44%;

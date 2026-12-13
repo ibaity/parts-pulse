@@ -48,7 +48,7 @@ function QuantityInput({ value, onSave, label, disabled }) {
       }}
       onClick={(e) => e.stopPropagation()}
       aria-label={label}
-      className="h-9 w-full text-center text-base font-bold tabular-nums bg-accent/10 border-accent/40 focus-visible:ring-accent disabled:opacity-60 disabled:line-through"
+      className="h-10 md:h-9 w-full text-center text-base font-bold tabular-nums bg-accent/10 border-accent/40 focus-visible:ring-accent disabled:opacity-60 disabled:line-through"
     />
   );
 }
@@ -77,12 +77,12 @@ function Row({ r, open, onToggleOpen, currency, sarRate, handlers }) {
         </div>
         <button className={`min-w-0 text-left ${left ? 'opacity-50' : ''}`} onClick={onToggleOpen} aria-expanded={open}>
           <span className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[13px] font-bold">{r.item_code || '—'}</span>
-            {!manual && r.added_quantity > 0 && <span className="text-[11px] font-semibold text-accent">+{r.added_quantity} added by you</span>}
+            <span className="font-mono text-sm font-bold">{r.item_code || '—'}</span>
+            {!manual && r.added_quantity > 0 && <span className="text-xs font-semibold text-accent-ink">+{r.added_quantity} added by you</span>}
             <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
           </span>
           <span className="block text-sm text-muted-foreground truncate">{r.description || 'No description'}</span>
-          {r.missing && <span className="block text-[11px] text-critical">Not in the report — counted as zero</span>}
+          {r.missing && <span className="block text-xs text-critical">Not in the report — counted as zero</span>}
           <span className="md:hidden block text-xs text-muted-foreground mt-0.5 tabular-nums">
             {manual && r.current_stock === null ? 'Added by you' : `Stock ${stockText(r)} / ${r.minimum_stock ?? '—'} · ${r.monthly_consumption == null ? 'no usage yet' : usageText(r)}`}
           </span>
@@ -117,12 +117,12 @@ function Row({ r, open, onToggleOpen, currency, sarRate, handlers }) {
               <button className="text-destructive hover:underline" onClick={() => handlers.onRemoveManual(r.manual_ids)}>Remove the {r.added_quantity} you added</button>
             )}
             {!manual && (
-              <button className="md:hidden text-accent font-semibold" onClick={() => handlers.onToggleExcluded(r)}>
+              <button className="md:hidden py-2 text-accent-ink font-semibold" onClick={() => handlers.onToggleExcluded(r)}>
                 {left ? 'Put back on the order' : 'Leave out of this order'}
               </button>
             )}
             {manual && (
-              <button className="md:hidden text-destructive" onClick={() => handlers.onRemoveManual([r.manual_id])}>Remove from the order</button>
+              <button className="md:hidden py-2 text-destructive" onClick={() => handlers.onRemoveManual([r.manual_id])}>Remove from the order</button>
             )}
           </div>
           {Object.keys(r.warehouse_breakdown || {}).length > 0 ? (
@@ -212,18 +212,18 @@ export default function OrderSheet({
     <div className="grid lg:grid-cols-[minmax(0,1fr)_20rem] gap-4 items-start pb-24 lg:pb-0">
       <div className="rounded-xl border bg-card overflow-hidden">
         <div className="px-4 sm:px-5 py-4 border-b">
-          <h1 className="text-xl font-bold tracking-tight">Order for {vendorName || 'this vendor'}</h1>
+          <h2 className="text-xl font-bold tracking-tight">Order for {vendorName || 'this vendor'}</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             {report ? (
               <>
                 From the stock report of {moment(report.date).format('D MMM YYYY')}
                 {!report.isLatest && (
-                  <> · <span className="text-warning font-medium">an older report</span> · <button className="text-accent font-medium hover:underline" onClick={report.onBackToLatest}>Back to the latest</button></>
+                  <> · <span className="text-warning-ink font-medium">an older report</span> · <button className="text-accent-ink font-medium hover:underline" onClick={report.onBackToLatest}>Back to the latest</button></>
                 )}
                 {' · '}
               </>
             ) : 'No stock report yet · '}
-            <button className="text-accent font-medium hover:underline" onClick={onUploadReport}>{report ? 'Upload a newer report' : 'Upload a report'}</button>
+            <button className="text-accent-ink font-medium hover:underline" onClick={onUploadReport}>{report ? 'Upload a newer report' : 'Upload a report'}</button>
           </p>
         </div>
 
@@ -232,7 +232,7 @@ export default function OrderSheet({
         <div className="px-4 sm:px-5 pt-3">
           <div className="relative max-w-sm">
             <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code or name" className="h-9 pl-8" aria-label="Search the order" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code or name" className="h-10 md:h-9 pl-8" aria-label="Search the order" />
           </div>
         </div>
 
@@ -248,7 +248,7 @@ export default function OrderSheet({
           title="Added by you"
           dot="bg-accent"
           rows={groups.added}
-          action={<Button size="sm" variant="ghost" className="h-7 text-accent hover:text-accent" onClick={() => setConfirmClear(true)}>Clear added parts</Button>}
+          action={<Button size="sm" variant="ghost" className="h-8 text-accent-ink hover:text-accent-ink" onClick={() => setConfirmClear(true)}>Clear added parts</Button>}
           {...rowProps}
         />
         {q && groups.outOfStock.length + groups.atMinimum.length + groups.added.length === 0 && (
@@ -259,7 +259,7 @@ export default function OrderSheet({
           <div className="mt-4 px-4 sm:px-5 py-3 border-t bg-muted/40 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {unknownCount} {unknownCount === 1 ? 'code in the report is' : 'codes in the report are'} not in the master list, so they are not checked.
             {vendorId && (
-              <Link to={`/part-list?vendor=${vendorId}`} className="inline-flex items-center gap-1 text-accent font-medium hover:underline">
+              <Link to={`/part-list?vendor=${vendorId}`} className="inline-flex items-center gap-1 text-accent-ink font-medium hover:underline">
                 Classify them in Part List<ArrowRight className="w-3.5 h-3.5" />
               </Link>
             )}

@@ -326,7 +326,7 @@ export default function Analysis() {
 
   return (
     <div className="p-4 sm:p-8 space-y-6">
-      <PageHeader icon={FlaskConical} title="Analysis" subtitle="Upload the stock report (Excel, CSV or PDF) to get purchase recommendations" />
+      <PageHeader icon={FlaskConical} title="Analysis" subtitle="See what is short and build the order, or upload a newer stock report (Excel, CSV or PDF)" />
 
       <VendorNotice />
 
@@ -382,12 +382,12 @@ export default function Analysis() {
                             )}
                             {run.status === 'completed' ? (
                               <>
-                                <span className="text-warning ml-2">{run.items_to_purchase || 0} to purchase</span>
+                                <span className="text-warning-ink ml-2">{run.items_to_purchase || 0} to purchase</span>
                                 <span className="text-critical ml-2">{run.critical_items || 0} critical</span>
                                 <span className="text-info ml-2">{run.unknown_items || 0} unknown</span>
                               </>
                             ) : (
-                              <span className={`ml-2 capitalize ${run.status === 'failed' ? 'text-critical' : 'text-warning'}`}>{run.status}</span>
+                              <span className={`ml-2 capitalize ${run.status === 'failed' ? 'text-critical' : 'text-warning-ink'}`}>{run.status}</span>
                             )}
                           </p>
                         </div>
@@ -403,7 +403,7 @@ export default function Analysis() {
                           size="sm"
                           onClick={() => handleRerun(run)}
                           disabled={rerunId === run.id || rerunId !== null}
-                          className="shrink-0"
+                          className="shrink-0 h-10 sm:h-9"
                         >
                           {rerunId === run.id ? (
                             <Loader2 className="w-4 h-4 mr-1 animate-spin" />
@@ -417,7 +417,7 @@ export default function Analysis() {
                           size="sm"
                           onClick={() => handleViewRun(run)}
                           disabled={loadingRun === run.id}
-                          className="shrink-0"
+                          className="shrink-0 h-10 sm:h-9"
                         >
                           {loadingRun === run.id ? 'Loading...' : 'View Results'}
                           <ChevronRight className="w-4 h-4 ml-1" />

@@ -28,6 +28,7 @@ All colors come from CSS variables in `src/index.css`. Never write a raw Tailwin
 | Critical | `critical` | Items below the safe level |
 | Unknown | `info` | Items not in the master file |
 | Done | `success` | Completed, matched |
+| Small text | `accent-ink`, `warning-ink` | Links and status text under 18px on light surfaces. `accent` and `warning` are too light there (about 3.5:1); use the `-ink` twins (4.5:1 or more). |
 
 ## Type
 
@@ -84,7 +85,7 @@ Work one page at a time, in the order below. Do not restyle several pages in one
 
 ### Order of work
 
-1. Stock (Analysis, order sheet) and Consumption: the daily workflow
+1. ~~Stock (Analysis, order sheet)~~ done; Consumption next: the daily workflow
 2. Parts and Parts Catalog: lookup speed on mobile
 3. Stocktake (phone, scanning)
 4. Non Stock

@@ -49,7 +49,7 @@ export default function NumberEditor({ value, onSave, title, label, buttonClassN
             if (e.key === 'Escape') setEditing(false);
           }}
           onBlur={save}
-          className={`${size === 'sm' ? 'h-8 w-20' : 'h-8 w-16'} px-2 text-right tabular-nums`}
+          className={`${size === 'sm' ? 'h-10 md:h-8 w-20' : 'h-10 md:h-8 w-16'} px-2 text-right tabular-nums`}
           aria-label={label}
         />
         {saving
@@ -61,11 +61,11 @@ export default function NumberEditor({ value, onSave, title, label, buttonClassN
   return (
     <button
       onClick={start}
-      className={buttonClassName || 'group inline-flex items-center gap-1 px-1.5 py-0.5 -mr-1.5 rounded hover:bg-muted tabular-nums'}
+      className={buttonClassName || 'group inline-flex items-center gap-1 px-2 py-2 md:px-1.5 md:py-0.5 -mr-1.5 rounded hover:bg-muted tabular-nums'}
       title={title}
       aria-label={`Edit ${label.toLowerCase()}`}
     >
-      <Pencil className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+      <Pencil className="w-3 h-3 opacity-60 md:opacity-0 md:group-hover:opacity-60 group-focus-visible:opacity-60 transition-opacity shrink-0" />
       {value ?? '—'}
     </button>
   );

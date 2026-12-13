@@ -139,7 +139,7 @@ export default function ManualOrderPanel({ vendorId, currency, sarRate, items, o
               onChange={e => setQuickCode(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') handleQuickAdd(); }}
               placeholder="Type item code and press Enter..."
-              className="h-9 flex-1 font-mono"
+              className="h-10 sm:h-9 flex-1 font-mono"
             />
             <Input
               type="number"
@@ -147,7 +147,7 @@ export default function ManualOrderPanel({ vendorId, currency, sarRate, items, o
               onChange={e => setQuickQty(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') handleQuickAdd(); }}
               placeholder="Qty"
-              className="h-9 w-20 text-center"
+              className="h-10 sm:h-9 w-20 text-center"
             />
             <Button size="sm" onClick={handleQuickAdd} disabled={adding || !quickCode.trim()}>
               <Plus className="w-4 h-4" /> Add

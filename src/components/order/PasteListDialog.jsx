@@ -50,7 +50,7 @@ export default function PasteListDialog({ open, onOpenChange, masterItems, onOrd
                     <td className="px-2.5 py-1.5 font-mono text-xs font-semibold whitespace-nowrap">{l.code}</td>
                     <td className="px-2.5 py-1.5 text-muted-foreground truncate max-w-[12rem]">{l.item?.description || '—'}</td>
                     <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">× {l.quantity}</td>
-                    <td className={`px-2.5 py-1.5 text-xs whitespace-nowrap ${!l.item ? 'text-critical' : l.onOrder ? 'text-warning' : 'text-accent'}`}>
+                    <td className={`px-2.5 py-1.5 text-xs whitespace-nowrap ${!l.item ? 'text-critical' : l.onOrder ? 'text-warning-ink' : 'text-accent-ink'}`}>
                       {!l.item ? 'Not in the master list' : l.onOrder ? 'On the order, quantity added' : 'Found'}
                     </td>
                   </tr>
