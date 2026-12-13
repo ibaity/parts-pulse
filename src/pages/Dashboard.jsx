@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import DashboardSummary from '@/components/DashboardSummary';
 import { useVendors } from '@/hooks/useVendors';
-import { Building2, FlaskConical, ChevronRight, FileText } from 'lucide-react';
+import { Building2, FlaskConical, ChevronRight, FileText, LayoutDashboard } from 'lucide-react';
+import PageHeader from '@/components/PageHeader';
 import { Link } from 'react-router-dom';
 import moment from 'moment';
 
@@ -71,18 +72,15 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-accent">{moment().format('dddd, MMMM D')}</p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Dashboard</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Current stock status from the latest analysis of each vendor
-          </p>
-        </div>
-        <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground shadow-sm self-start sm:self-auto">
+      <PageHeader
+        icon={LayoutDashboard}
+        title="Dashboard"
+        subtitle={`${moment().format('dddd, MMMM D')} · current stock from each vendor's latest analysis`}
+      >
+        <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground shadow-sm">
           <Link to="/analysis"><FlaskConical className="w-4 h-4 mr-2" />New Analysis</Link>
         </Button>
-      </div>
+      </PageHeader>
 
       <DashboardSummary
         stats={stats}
