@@ -19,10 +19,10 @@ export default function OrderPanel({ sheet, currency, sarRate, onExport }) {
   const total = <Money value={sheet.total} currency={currency} sarRate={sarRate} emptyText="—" />;
   const exportButtons = (
     <>
-      <Button size="sm" onClick={() => onExport('excel')} disabled={sheet.partCount === 0}>
+      <Button size="sm" className="h-10 lg:h-9" onClick={() => onExport('excel')} disabled={sheet.partCount === 0}>
         <FileSpreadsheet className="w-4 h-4 mr-1.5" />Excel
       </Button>
-      <Button size="sm" variant="outline" onClick={() => onExport('pdf')} disabled={sheet.partCount === 0}>
+      <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={() => onExport('pdf')} disabled={sheet.partCount === 0}>
         <FileText className="w-4 h-4 mr-1.5" />PDF
       </Button>
     </>
@@ -55,7 +55,7 @@ export default function OrderPanel({ sheet, currency, sarRate, onExport }) {
       </aside>
 
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-3 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="min-w-0">
             <p className="text-base font-bold tabular-nums leading-tight">{total}</p>
             <p className="text-xs text-muted-foreground">

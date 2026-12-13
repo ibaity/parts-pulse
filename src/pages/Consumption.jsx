@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useVendorSelection } from '@/hooks/useVendors';
 import { fetchAll } from '@/lib/fetchAll';
 import { computePeriods, allocateByMonth, yearsWithData } from '@/lib/consumptionFromRuns';
@@ -76,17 +77,17 @@ function Kpi({ icon: Icon, label, value, sub }) {
 }
 
 // Two-line Y-axis label: code on the first line, its name below (part description or engineer name).
-function PartTick({ x, y, payload, index, rows, subKey = 'description' }) {
+function PartTick({ x, y, payload, index, rows, subKey = 'description', maxChars = 30 }) {
   const desc = rows?.[index]?.[subKey] || '';
-  const short = desc.length > 30 ? `${desc.slice(0, 29)}…` : desc;
+  const short = desc.length > maxChars ? `${desc.slice(0, maxChars - 1)}…` : desc;
   return (
     <g transform={`translate(${x},${y})`}>
       <title>{desc ? `${payload.value} — ${desc}` : payload.value}</title>
-      <text x={-8} y={short ? -3 : 4} textAnchor="end" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)" fill="hsl(var(--foreground))">
+      <text x={-8} y={short ? -4 : 4} textAnchor="end" fontSize={12} fontWeight={600} fontFamily="var(--font-mono)" fill="hsl(var(--foreground))">
         {payload.value}
       </text>
       {short && (
-        <text x={-8} y={11} textAnchor="end" fontSize={10.5} fill="hsl(var(--muted-foreground))">{short}</text>
+        <text x={-8} y={12} textAnchor="end" fontSize={12} fill="hsl(var(--muted-foreground))">{short}</text>
       )}
     </g>
   );
@@ -99,6 +100,7 @@ function ChartTooltip({ active, payload, render }) {
 
 export default function Consumption() {
   const { selectedVendor } = useVendorSelection();
+  const compact = useIsMobile();
   const [year, setYear] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [whView, setWhView] = useState('engineers');
@@ -157,7 +159,8 @@ export default function Consumption() {
               <button
                 key={y}
                 onClick={() => setYear(y)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                aria-pressed={year === y}
+                className={`min-h-10 sm:min-h-8 px-4 sm:px-3 rounded-full text-sm sm:text-xs font-semibold border transition-colors ${
                   year === y ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted border-border'
                 }`}
               >
@@ -176,13 +179,17 @@ export default function Consumption() {
           <Skeleton className="h-80 rounded-xl" />
         </div>
       ) : runIndex.error || yearData.error ? (
-        <Card className="p-8 text-center text-sm text-critical">Failed to load consumption data.</Card>
+        <Card className="p-8 text-center shadow-sm">
+          <p className="text-sm font-medium text-critical">Consumption data did not load</p>
+          <p className="text-xs text-muted-foreground mt-1">Check your connection, then try again.</p>
+          <Button size="sm" variant="outline" className="mt-4" onClick={() => { runIndex.refetch(); yearData.refetch(); }}>Try again</Button>
+        </Card>
       ) : !years.length || !data ? (
         <Card className="p-10 text-center shadow-sm">
           <CalendarRange className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm font-medium">Need at least 2 analysis reports</p>
           <p className="text-xs text-muted-foreground mt-1">Consumption is the drop in stock between two reports. Run another analysis with a newer stock report.</p>
-          <Button asChild size="sm" className="mt-4"><Link to={`/analysis?vendor=${selectedVendor}`}>Go to Analysis</Link></Button>
+          <Button asChild size="sm" className="mt-4"><Link to={`/analysis?vendor=${selectedVendor}`}>Upload a stock report</Link></Button>
         </Card>
       ) : (
         <>
@@ -205,7 +212,7 @@ export default function Consumption() {
                 <p className="text-xs text-muted-foreground mb-4">Click a month to see its parts</p>
               </div>
               {selectedMonth !== null && (
-                <Button size="sm" variant="outline" onClick={() => setSelectedMonth(null)}>
+                <Button size="sm" variant="outline" className="h-10 sm:h-9 shrink-0" onClick={() => setSelectedMonth(null)}>
                   <X className="w-3.5 h-3.5 mr-1" />Whole year
                 </Button>
               )}
@@ -215,8 +222,8 @@ export default function Consumption() {
                 <BarChart data={chartData} margin={{ top: 20, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
                   <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'hsl(var(--border))' }} interval={0}
-                    tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                  <YAxis tickLine={false} axisLine={false} width={56} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                    tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} />
+                  <YAxis tickLine={false} axisLine={false} width={56} tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                     tickFormatter={(v) => v >= 1000 ? `${Number((v / 1000).toFixed(1))}k` : v} />
                   <Tooltip
                     cursor={{ fill: 'hsl(var(--muted))' }}
@@ -258,7 +265,7 @@ export default function Consumption() {
                     selectedMonth === m.month ? 'border-accent bg-accent/5' : 'hover:bg-muted/50'
                   }`}
                 >
-                  <p className="text-[11px] text-muted-foreground">{MONTHS_LONG[m.month]}</p>
+                  <p className="text-xs text-muted-foreground">{MONTHS_LONG[m.month]}</p>
                   <p className="text-sm font-semibold tabular-nums">{m.hasData ? money(m.value) : '—'}</p>
                   <div className="mt-1 h-1 rounded-full bg-muted overflow-hidden">
                     <div className="h-full bg-accent rounded-full" style={{ width: `${maxMonthValue ? (m.value / maxMonthValue) * 100 : 0}%` }} />
@@ -276,7 +283,7 @@ export default function Consumption() {
                   {month ? `${MONTHS_LONG[month.month]} ${year}` : `Whole year ${year}`} · click a bar to see that location&apos;s parts
                 </p>
               </div>
-              <div className="flex gap-1.5 sm:ml-auto">
+              <div className="flex flex-wrap gap-1.5 sm:ml-auto">
                 {[
                   { key: 'engineers', label: `Engineers (${engineerRows.length})`, icon: HardHat },
                   { key: 'warehouses', label: `Warehouses (${otherRows.length})`, icon: WarehouseIcon },
@@ -284,7 +291,8 @@ export default function Consumption() {
                   <button
                     key={t.key}
                     onClick={() => { setWhView(t.key); setSelectedWh(null); }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    aria-pressed={whView === t.key}
+                    className={`inline-flex items-center gap-1.5 min-h-10 sm:min-h-8 px-3 rounded-full text-sm sm:text-xs font-medium border transition-colors ${
                       whView === t.key ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted border-border'
                     }`}
                   >
@@ -301,10 +309,10 @@ export default function Consumption() {
             ) : (
               <div className="mt-4" style={{ height: Math.max(160, whChart.length * 34) }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={whChart} layout="vertical" margin={{ top: 0, right: 80, left: 0, bottom: 0 }} barCategoryGap="20%">
+                  <BarChart data={whChart} layout="vertical" margin={{ top: 0, right: compact ? 64 : 80, left: 0, bottom: 0 }} barCategoryGap="20%">
                     <XAxis type="number" hide />
-                    <YAxis type="category" dataKey="name" width={170} tickLine={false} axisLine={false}
-                      tick={<PartTick rows={whChart} subKey="label" />} />
+                    <YAxis type="category" dataKey="name" width={compact ? 120 : 170} tickLine={false} axisLine={false}
+                      tick={<PartTick rows={whChart} subKey="label" maxChars={compact ? 16 : 30} />} />
                     <Tooltip
                       cursor={{ fill: 'hsl(var(--muted))' }}
                       content={<ChartTooltip render={(w) => (
@@ -317,7 +325,7 @@ export default function Consumption() {
                     />
                     <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={22} className="cursor-pointer"
                       onClick={(w) => w?.name && setSelectedWh(prev => prev === w.name ? null : w.name)}
-                      label={{ position: 'right', fontSize: 11, fill: 'hsl(var(--muted-foreground))', formatter: (v) => money(v) }}>
+                      label={{ position: 'right', fontSize: 12, fill: 'hsl(var(--muted-foreground))', formatter: (v) => money(v) }}>
                       {whChart.map(w => (
                         <Cell key={w.name} fill={BAR_COLOR} fillOpacity={!selectedWh || selectedWh === w.name ? 1 : 0.35} />
                       ))}
@@ -329,15 +337,15 @@ export default function Consumption() {
 
             {activeWh && (
               <div className="mt-3 flex items-center gap-2 text-xs">
-                <span className="px-2 py-1 rounded-md bg-accent/10 text-accent font-medium"><span className="font-mono">{activeWh.name}</span>{activeWh.label && ` · ${activeWh.label}`}</span>
+                <span className="px-2 py-1 rounded-md bg-accent/10 text-accent-ink font-medium"><span className="font-mono">{activeWh.name}</span>{activeWh.label && ` · ${activeWh.label}`}</span>
                 <span className="text-muted-foreground"><bdi>{money(activeWh.value)}</bdi> · {units(activeWh.qty)} units — parts shown below</span>
-                <button onClick={() => setSelectedWh(null)} className="ml-auto text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+                <button onClick={() => setSelectedWh(null)} className="ml-auto min-h-10 sm:min-h-0 px-2 text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
                   <X className="w-3.5 h-3.5" />Clear
                 </button>
               </div>
             )}
             {whView === 'warehouses' && (
-              <p className="mt-3 text-[11px] text-muted-foreground">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Transfers count as consumption of the sending warehouse — a main store that supplies engineers will rank high here.
               </p>
             )}
@@ -352,10 +360,10 @@ export default function Consumption() {
               ) : (
                 <div style={{ height: Math.max(180, topChart.length * 44) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={topChart} layout="vertical" margin={{ top: 0, right: 80, left: 0, bottom: 0 }} barCategoryGap="22%">
+                    <BarChart data={topChart} layout="vertical" margin={{ top: 0, right: compact ? 64 : 80, left: 0, bottom: 0 }} barCategoryGap="22%">
                       <XAxis type="number" hide />
-                      <YAxis type="category" dataKey="code" width={190} tickLine={false} axisLine={false}
-                        tick={<PartTick rows={topChart} />} />
+                      <YAxis type="category" dataKey="code" width={compact ? 130 : 190} tickLine={false} axisLine={false}
+                        tick={<PartTick rows={topChart} maxChars={compact ? 16 : 30} />} />
                       <Tooltip
                         cursor={{ fill: 'hsl(var(--muted))' }}
                         content={<ChartTooltip render={(p) => (
@@ -368,7 +376,7 @@ export default function Consumption() {
                         )} />}
                       />
                       <Bar dataKey="value" fill={BAR_COLOR} radius={[0, 4, 4, 0]} maxBarSize={22}
-                        label={{ position: 'right', fontSize: 11, fill: 'hsl(var(--muted-foreground))', formatter: (v) => money(v) }} />
+                        label={{ position: 'right', fontSize: 12, fill: 'hsl(var(--muted-foreground))', formatter: (v) => money(v) }} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

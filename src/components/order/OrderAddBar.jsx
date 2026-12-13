@@ -38,7 +38,7 @@ export default function OrderAddBar({ masterItems, onOrder, onAddParts, currency
           onKeyDown={onEnter}
           placeholder="Add a part: type its code"
           aria-label="Part code"
-          className="h-9 flex-1 basis-full sm:basis-0 min-w-0 font-mono bg-card"
+          className="h-10 sm:h-9 flex-1 basis-full sm:basis-0 min-w-0 font-mono bg-card"
         />
         <Input
           type="number"
@@ -48,17 +48,17 @@ export default function OrderAddBar({ masterItems, onOrder, onAddParts, currency
           onChange={(e) => setQty(e.target.value)}
           onKeyDown={onEnter}
           aria-label="Quantity"
-          className="h-9 w-20 text-center tabular-nums bg-card"
+          className="h-10 sm:h-9 w-20 text-center tabular-nums bg-card"
         />
-        <Button size="sm" className="h-9" onClick={add} disabled={!trimmed || adding}>
+        <Button size="sm" className="h-10 sm:h-9" onClick={add} disabled={!trimmed || adding}>
           {adding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}Add
         </Button>
-        <Button size="sm" variant="ghost" className="h-9 text-accent hover:text-accent font-semibold" onClick={() => setPasteOpen(true)}>
+        <Button size="sm" variant="ghost" className="h-10 sm:h-9 text-accent-ink hover:text-accent-ink font-semibold" onClick={() => setPasteOpen(true)}>
           Paste a list
         </Button>
       </div>
       {trimmed && (
-        <p className={`mt-2 text-xs ${match ? 'text-accent' : 'text-muted-foreground'}`}>
+        <p className={`mt-2 text-xs ${match ? 'text-accent-ink' : 'text-muted-foreground'}`}>
           {match ? (
             <>
               <span className="font-mono font-semibold">{matchCode}</span> · {match.description || 'No description'} ·{' '}

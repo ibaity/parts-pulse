@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -29,17 +27,20 @@
     --warning: 32 92% 44%;
     --critical: 0 72% 51%;
     --info: 262 58% 55%;
+    /* Darker twins of accent and warning for small text on light surfaces (4.5:1 on white). */
+    --accent-ink: 160 70% 23%;
+    --warning-ink: 28 90% 31%;
     --chart-1: 158 64% 38%;
     --chart-2: 160 60% 28%;
     --chart-3: 32 92% 44%;
     --chart-4: 262 58% 55%;
     --chart-5: 152 60% 36%;
     --radius: 0.75rem;
-    --font-heading: "Inter", ui-sans-serif, system-ui, sans-serif;
-    --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --font-arabic: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: "IBM Plex Sans", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "IBM Plex Sans", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-arabic: "IBM Plex Sans Arabic", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
     --sidebar-background: 162 55% 12%;
     --sidebar-foreground: 155 20% 74%;
     --sidebar-primary: 152 60% 52%;
