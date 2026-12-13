@@ -14,8 +14,8 @@ export function normalizeCode(code) {
 const CODE_PREFIX = /^(?:t|d(?:l|imm(?:u(?:cor)?)?)?|imm(?:u(?:cor)?)?)(?=\d)/;
 
 // Normalized code without the "D" / "IMM" prefix, leading zeros kept ("IMM-0064730" -> "0064730").
-// Any run of letters (D, T, E, IMMU, DIMMUT, ...) in front of a long numeric part number is a prefix too.
-const LETTER_PREFIX = /^[a-z]{1,10}(?=\d{6,}$)/;
+// Immucor/Werfen only: a run of the letters used by their prefixes (D, DL, T, E, IMM, IMMU, IMMUCOR and mixes) before a long number.
+const LETTER_PREFIX = /^[dltemiuocr]{1,10}(?=\d{6,}$)/;
 
 export function stripCodePrefix(code) {
   return normalizeCode(code).replace(CODE_PREFIX, '').replace(LETTER_PREFIX, '');
@@ -40,7 +40,7 @@ export function catalogCodesInText(text) {
   const keys = new Set();
   const prefixed = raw.match(/^\s*(?:d[\s\-_.]*)?imm(?:u(?:cor)?)?[\s\-_.:#]*([a-z0-9][a-z0-9\-_.]*)/i);
   if (prefixed) keys.add(catalogCodeKey(prefixed[1]));
-  for (const n of raw.match(/(?<![\w-])(?:[a-z]{1,10}[\s\-_.]{0,2}){0,3}\d{7,8}(?![\w-])/gi) || []) keys.add(catalogCodeKey(n));
+  for (const n of raw.match(/(?<![\w-])(?:[dltemiuocr]{1,10}[\s\-_.]{0,2}){0,3}\d{7,8}(?![\w-])/gi) || []) keys.add(catalogCodeKey(n));
   keys.delete('');
   return [...keys];
 }
